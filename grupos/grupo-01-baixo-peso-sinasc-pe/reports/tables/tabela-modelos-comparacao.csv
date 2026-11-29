@@ -1,5 +1,5 @@
-modelo,familia,candidatos,hiperparametros_escolhidos,pr_auc_validacao,pr_auc_validacao_desvio,pr_auc_treino,roc_auc_validacao,brier_validacao,ganho_relativo_pr_auc_pct
-baseline,trivial,1,—,0.069615,2e-06,0.069615,0.5,0.064769,0.0
-logistica,linear,8,"{""C"": 1.0, ""class_weight"": null}",0.103467,0.00027,0.104199,0.608235,0.064098,48.627451
-arvore,árvore de decisão,16,"{""max_depth"": 12, ""min_samples_leaf"": 500}",0.095022,0.000878,0.104802,0.59306,0.064346,36.496445
-boosting,ensemble (gradient boosting),9,"{""learning_rate"": 0.05, ""max_leaf_nodes"": 15}",0.106697,0.000685,0.11489,0.613106,0.064021,53.267256
+modelo,familia,candidatos,hiperparametros_testados,hiperparametros_escolhidos,pr_auc_validacao,pr_auc_validacao_desvio,pr_auc_treino,roc_auc_validacao,brier_validacao,ganho_relativo_pr_auc_pct
+baseline,trivial,1,—,—,0.069615,2e-06,0.069615,0.5,0.064769,0.0
+logistica,linear,8,"{""C"": [0.01, 0.1, 1.0, 10.0], ""class_weight"": [null, ""balanced""]}","{""C"": 1.0, ""class_weight"": null}",0.103467,0.00027,0.104199,0.608235,0.064098,48.627451
+arvore,árvore de decisão,16,"{""max_depth"": [8, 12, 16, 20], ""min_samples_leaf"": [100, 500, 1000, 2000]}","{""max_depth"": 12, ""min_samples_leaf"": 500}",0.095022,0.000878,0.104802,0.59306,0.064346,36.496445
+boosting,ensemble (gradient boosting),9,"{""learning_rate"": [0.025, 0.05, 0.1], ""max_leaf_nodes"": [7, 15, 31]}","{""learning_rate"": 0.05, ""max_leaf_nodes"": 15}",0.106697,0.000685,0.11489,0.613106,0.064021,53.267256

@@ -23,9 +23,37 @@
 | árvore de decisão | `DecisionTreeClassifier` | segunda família interpretável, em forma de regras; capta interações sem precisar declará-las |
 | ensemble (gradient boosting) | `HistGradientBoostingClassifier` | família de maior capacidade, que costuma ganhar em dados tabulares; rápida em 585 mil registros |
 
-**Fora da comparação:** random forest (outro ensemble, mais lento e sem ganho numa medição inicial) e
-modelos baseados em distância (k-NN), cuja predição em 585 mil registros dentro de validação cruzada não cabe
-no tempo e na memória disponíveis (8 GB).
+**Fora da comparação:** random forest (um segundo ensemble) e k-NN (família baseada em distância). Os dois
+foram medidos numa triagem, com o mesmo pré-processamento, no fold 1 da mesma CV da busca, e comparados aos
+escolhidos da busca nesse fold:
+
+<!-- modelos:descartados:inicio -->
+| modelo | família | situação | hiperparâmetros | PR-AUC (fold 1) | ROC-AUC (fold 1) | observação |
+| --- | --- | --- | --- | --- | --- | --- |
+| boosting | ensemble (gradient boosting) | comparado (escolhido) | learning_rate: 0.05; max_leaf_nodes: 15 | 0,1058 | 0,6131 |  |
+| logistica | linear | comparado (escolhido) | C: 1.0; class_weight: null | 0,1032 | 0,6079 |  |
+| random_forest | ensemble (bagging) | fora (triagem) | min_samples_leaf: 50 | 0,0998 | 0,6053 |  |
+| random_forest | ensemble (bagging) | fora (triagem) | min_samples_leaf: 200 | 0,0997 | 0,6062 |  |
+| knn | distância (k-NN) | fora (triagem) | n_neighbors: 3200 | 0,0955 | 0,5953 | empate de distância no 3200º vizinho em 99,5% dos casos |
+| arvore | árvore de decisão | comparado (escolhido) | max_depth: 12; min_samples_leaf: 500 | 0,0950 | 0,5946 |  |
+| knn | distância (k-NN) | fora (triagem) | n_neighbors: 800 | 0,0948 | 0,5945 | empate de distância no 800º vizinho em 98,9% dos casos |
+| knn | distância (k-NN) | fora (triagem) | n_neighbors: 200 | 0,0914 | 0,5823 | empate de distância no 200º vizinho em 97,5% dos casos |
+| knn | distância (k-NN) | fora (triagem) | n_neighbors: 50 | 0,0831 | 0,5554 | empate de distância no 50º vizinho em 93,9% dos casos |
+| baseline | trivial | comparado (escolhido) | — | 0,0696 | 0,5000 |  |
+
+O melhor fora da comparação (`random_forest`, min_samples_leaf: 50) tem PR-AUC de 0,0998 no fold 1, abaixo do `boosting` escolhido no mesmo fold (0,1058).
+
+Triagem num único fold (o fold 1 da mesma CV da busca), com o pré-processamento da busca ajustado só no treino do fold. Medido por `python -m src.models.descartados --config configs/base.yaml`; os valores dos escolhidos vêm de `experiments/runs.csv`.
+<!-- modelos:descartados:fim -->
+
+Nenhum dos dois supera a logística nem o boosting. O random forest fica acima da árvore, mas seria um segundo
+ensemble ao lado do boosting, que é melhor; a árvore segue na comparação como a família interpretável em forma
+de regras. O k-NN melhora devagar à medida que k cresce e, com k perto do tamanho do treino, tende a prever a
+prevalência para todos. Além disso, quase todo caso tem empate de distância no k-ésimo vizinho (depois da
+codificação, muitos registros têm exatamente os mesmos atributos), então quais vizinhos entram depende do
+desempate interno do algoritmo: os valores do k-NN mudam na 4ª casa decimal com a forma de calcular os
+vizinhos. A predição do k-NN também compara cada caso com os 390 mil registros de treino do fold, o que a
+torna a etapa mais lenta da triagem.
 
 **Como o ajuste é feito:** busca em grade (`busca` e `modelos.*.grade` em `configs/base.yaml`) dentro de CV
 estratificada no desenvolvimento, com os **mesmos folds** para todas as famílias e escolha pela PR-AUC.
@@ -37,28 +65,35 @@ cada grade foi estendida até o escolhido ficar no interior (comentários em `co
 
 1. **1ª busca:** C = 1 na logística (o maior valor), 15 folhas e `learning_rate` 0,05 no boosting (os
    menores) e folha mínima 100 na árvore (a menor). O L2 do boosting saiu da grade e ficou em 1,0: 0 e 1
-   diferiram em 0,0002 de PR-AUC, abaixo do desvio entre folds.
+   diferiram em 0,0002 de PR-AUC, abaixo do desvio entre folds. O `max_iter` do boosting subiu de 500 para
+   1.000 na 2ª busca, para não limitar a parada antecipada; o escolhido teve a mesma PR-AUC com os dois
+   limites, ou seja, parou antes de 500 iterações.
 2. **2ª busca:** com C = 10, `learning_rate` 0,025 e 7 folhas incluídos, logística e boosting mantiveram os
-   mesmos valores, agora no interior. A árvore foi para profundidade 12 e folha 500, os maiores valores.
+   mesmos valores, agora no interior. Na árvore, com profundidade 12 e folha 50 incluídas, o escolhido foi
+   profundidade 12 e folha 500, os maiores valores.
 3. **3ª busca:** com profundidade até 20 e folha até 2.000, a árvore manteve profundidade 12 e folha 500, no
    interior. A superfície é quase plana: os melhores candidatos ficam dentro de um desvio entre folds.
 
-As três buscas ficam registradas em `experiments/runs.csv`, que só recebe linhas novas; a tabela abaixo é a da
-busca mais recente.
+`experiments/runs.csv` só recebe linhas novas e guarda cinco execuções: as três buscas, mais uma repetição da
+2ª e uma da 3ª, com métricas idênticas às originais (a busca é determinística). A tabela abaixo é a da execução
+mais recente. As cinco registram o commit `027fae0`, o da E3, porque rodaram antes de o código da E4 ser
+commitado; por isso o campo `commit` dessas linhas não identifica o código que as gerou. Desde a correção, o
+campo recebe o sufixo `+alteracoes` quando `src/`, `configs/` ou `requirements.txt` têm mudanças não
+commitadas (`versao_git` em `src/pipeline.py`).
 
 **Resultados preliminares (E4):**
 
 <!-- modelos:comparacao:inicio -->
-| modelo | família | candidatos | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | teste (2024) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| baseline | trivial | 1 | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | reservado (E5) |
-| logistica | linear | 8 | `{"C": 1.0, "class_weight": null}` | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | reservado (E5) |
-| arvore | árvore de decisão | 16 | `{"max_depth": 12, "min_samples_leaf": 500}` | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | reservado (E5) |
-| boosting | ensemble (gradient boosting) | 9 | `{"learning_rate": 0.05, "max_leaf_nodes": 15}` | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | reservado (E5) |
+| modelo | família | candidatos | hiperparâmetros testados | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | teste (2024) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | trivial | 1 | — | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | reservado (E5) |
+| logistica | linear | 8 | C: 0.01, 0.1, 1.0, 10.0; class_weight: null, balanced | C: 1.0; class_weight: null | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | reservado (E5) |
+| arvore | árvore de decisão | 16 | max_depth: 8, 12, 16, 20; min_samples_leaf: 100, 500, 1000, 2000 | max_depth: 12; min_samples_leaf: 500 | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | reservado (E5) |
+| boosting | ensemble (gradient boosting) | 9 | learning_rate: 0.025, 0.05, 0.1; max_leaf_nodes: 7, 15, 31 | learning_rate: 0.05; max_leaf_nodes: 15 | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | reservado (E5) |
 
-**O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. A comparação com CV repetida, teste e IC é a E5.
+**O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. Os valores vêm da mesma CV que escolheu os hiperparâmetros: o do escolhido é o maior entre os candidatos da família e, por isso, levemente otimista. A comparação com CV repetida, teste e IC, e o teste temporal de 2024, são a E5.
 
-Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds para todas as famílias), escolha pela PR-AUC. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em `experiments/runs.csv`.
+Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds para todas as famílias), escolha pela PR-AUC. Parâmetros fixos de cada família em `configs/base.yaml`. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em `experiments/runs.csv`.
 <!-- modelos:comparacao:fim -->
 
 ## 3. Teste estatístico (E5)

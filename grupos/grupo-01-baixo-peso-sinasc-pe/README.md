@@ -89,6 +89,10 @@ python -m src.data.auditoria --config configs/base.yaml
 #     sem refazer a busca
 python -m src.models.treino --config configs/base.yaml
 
+# 3c. triagem das famílias fora da comparação (random forest e k-NN, ~13 min;
+#     fora do pipeline, depois da etapa dados)
+python -m src.models.descartados --config configs/base.yaml
+
 # 4. ou via Docker (ambiente limpo; validado na E6)
 docker build -t grupo-01-baixo-peso-sinasc-pe .
 docker run --rm grupo-01-baixo-peso-sinasc-pe
@@ -117,22 +121,23 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
 
-## 5. Resultados principais
+## 5. Resultados principais (PR-AUC)
 
 Resultados preliminares da E4. A comparação estatística (CV repetida, teste e IC) e o teste temporal em
-2024 entram na E5.
+2024 entram na E5. As famílias medidas e deixadas fora da comparação estão na seção 2 de
+[`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 
 <!-- modelos:comparacao:inicio -->
-| modelo | família | candidatos | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | teste (2024) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| baseline | trivial | 1 | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | reservado (E5) |
-| logistica | linear | 8 | `{"C": 1.0, "class_weight": null}` | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | reservado (E5) |
-| arvore | árvore de decisão | 16 | `{"max_depth": 12, "min_samples_leaf": 500}` | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | reservado (E5) |
-| boosting | ensemble (gradient boosting) | 9 | `{"learning_rate": 0.05, "max_leaf_nodes": 15}` | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | reservado (E5) |
+| modelo | família | candidatos | hiperparâmetros testados | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | teste (2024) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | trivial | 1 | — | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | reservado (E5) |
+| logistica | linear | 8 | C: 0.01, 0.1, 1.0, 10.0; class_weight: null, balanced | C: 1.0; class_weight: null | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | reservado (E5) |
+| arvore | árvore de decisão | 16 | max_depth: 8, 12, 16, 20; min_samples_leaf: 100, 500, 1000, 2000 | max_depth: 12; min_samples_leaf: 500 | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | reservado (E5) |
+| boosting | ensemble (gradient boosting) | 9 | learning_rate: 0.025, 0.05, 0.1; max_leaf_nodes: 7, 15, 31 | learning_rate: 0.05; max_leaf_nodes: 15 | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | reservado (E5) |
 
-**O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. A comparação com CV repetida, teste e IC é a E5.
+**O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. Os valores vêm da mesma CV que escolheu os hiperparâmetros: o do escolhido é o maior entre os candidatos da família e, por isso, levemente otimista. A comparação com CV repetida, teste e IC, e o teste temporal de 2024, são a E5.
 
-Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds para todas as famílias), escolha pela PR-AUC. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em `experiments/runs.csv`.
+Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds para todas as famílias), escolha pela PR-AUC. Parâmetros fixos de cada família em `configs/base.yaml`. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em `experiments/runs.csv`.
 <!-- modelos:comparacao:fim -->
 
 ## 6. Limitações

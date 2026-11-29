@@ -75,6 +75,18 @@ modelos:                           # uma função build_*() por família em src/
       learning_rate: [0.025, 0.05, 0.1]
       max_leaf_nodes: [7, 15, 31]
 
+descartados:                       # triagem no fold 1, fora da comparação (src/models/descartados.py)
+  random_forest:
+    familia: ensemble (bagging)
+    parametros: {n_estimators: 200, max_features: sqrt, n_jobs: -1}
+    grade:
+      min_samples_leaf: [50, 200]
+  knn:
+    familia: distância (k-NN)
+    parametros: {n_jobs: -1}       # atributos já padronizados no pré-processamento
+    grade:
+      n_neighbors: [50, 200, 800, 3200]   # 1ª triagem parou em 800, a borda, com a PR-AUC subindo
+
 busca:
   metodo: grid                     # busca em grade dentro de CV estratificada no desenvolvimento
   cv_interna: 3

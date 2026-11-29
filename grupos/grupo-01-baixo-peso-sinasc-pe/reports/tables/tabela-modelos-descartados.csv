@@ -1,0 +1,7 @@
+modelo,familia,hiperparametros,parametros_fixos,seed,fold,pr_auc_validacao,roc_auc_validacao,observacao
+random_forest,ensemble (bagging),"{""min_samples_leaf"": 50}","{""max_features"": ""sqrt"", ""n_estimators"": 200, ""n_jobs"": -1}",42,1,0.099845,0.605288,
+random_forest,ensemble (bagging),"{""min_samples_leaf"": 200}","{""max_features"": ""sqrt"", ""n_estimators"": 200, ""n_jobs"": -1}",42,1,0.099675,0.606165,
+knn,distância (k-NN),"{""n_neighbors"": 50}","{""n_jobs"": -1}",42,1,0.083068,0.555369,"empate de distância no 50º vizinho em 93,9% dos casos"
+knn,distância (k-NN),"{""n_neighbors"": 200}","{""n_jobs"": -1}",42,1,0.091373,0.582279,"empate de distância no 200º vizinho em 97,5% dos casos"
+knn,distância (k-NN),"{""n_neighbors"": 800}","{""n_jobs"": -1}",42,1,0.094838,0.594457,"empate de distância no 800º vizinho em 98,9% dos casos"
+knn,distância (k-NN),"{""n_neighbors"": 3200}","{""n_jobs"": -1}",42,1,0.095535,0.595324,"empate de distância no 3200º vizinho em 99,5% dos casos"

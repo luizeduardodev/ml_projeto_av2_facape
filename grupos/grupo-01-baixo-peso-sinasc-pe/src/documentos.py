@@ -31,13 +31,25 @@ def tabela_md(df: pd.DataFrame) -> str:
     return "\n".join([cabecalho, separador, *linhas])
 
 
-def atualizar_blocos(caminho: Path, blocos: dict[str, str], prefixo: str = "auditoria") -> None:
-    """Reescreve os blocos; se faltar algum marcador, falha antes de gravar qualquer coisa."""
-    texto = caminho.read_text(encoding="utf-8")
+def substituir_blocos(texto: str, blocos: dict[str, str], prefixo: str, origem: str) -> str:
+    """Devolve `texto` com os blocos reescritos; falha se faltar algum marcador (nada e gravado)."""
     for nome, conteudo in blocos.items():
         padrao = re.compile(
             rf"(<!-- {prefixo}:{nome}:inicio -->).*?(<!-- {prefixo}:{nome}:fim -->)", re.DOTALL)
         if not padrao.search(texto):
-            raise SystemExit(f"Marcador '{prefixo}:{nome}' ausente em {caminho.name}")
+            raise SystemExit(f"Marcador '{prefixo}:{nome}' ausente em {origem}")
         texto = padrao.sub(lambda m, c=conteudo: f"{m.group(1)}\n{c}\n{m.group(2)}", texto)
-    caminho.write_text(texto, encoding="utf-8")
+    return texto
+
+
+def atualizar_varios(blocos_por_arquivo: dict[Path, dict[str, str]], prefixo: str) -> None:
+    """Confere os marcadores de todos os arquivos antes de gravar o primeiro."""
+    novos = {caminho: substituir_blocos(caminho.read_text(encoding="utf-8"), blocos, prefixo, caminho.name)
+             for caminho, blocos in blocos_por_arquivo.items()}
+    for caminho, texto in novos.items():
+        caminho.write_text(texto, encoding="utf-8")
+
+
+def atualizar_blocos(caminho: Path, blocos: dict[str, str], prefixo: str = "auditoria") -> None:
+    """Reescreve os blocos de um arquivo; se faltar algum marcador, falha antes de gravar."""
+    atualizar_varios({caminho: blocos}, prefixo)

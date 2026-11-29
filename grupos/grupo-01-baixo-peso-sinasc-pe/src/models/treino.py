@@ -11,7 +11,9 @@ Saidas:
                              mais uma linha de resumo (fold = "media") por candidato;
   * experiments/melhores-hiperparametros.json -> hiperparametros escolhidos por familia;
   * reports/tables/tabela-modelos-comparacao.csv e o bloco `modelos:comparacao`
-    em docs/decisoes-tecnicas.md e no README.md.
+    em docs/decisoes-tecnicas.md e no README.md;
+  * o bloco `modelos:descartados` em docs/decisoes-tecnicas.md (familias medidas em
+    src/models/descartados.py, comparadas aos escolhidos no mesmo fold).
 """
 from __future__ import annotations
 
@@ -22,17 +24,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, ParameterGrid, StratifiedKFold
 
 from src.config import RAIZ
-from src.documentos import atualizar_blocos, fmt_dec, fmt_pct, tabela_md
+from src.documentos import atualizar_varios, fmt_dec, fmt_pct, tabela_md
 from src.models.familias import grade, montar_pipeline
 
 COLUNAS_RUNS = ("timestamp", "commit", "modelo", "familia", "hiperparametros", "seed", "fold", "metrica",
                 "valor_treino", "valor_validacao", "desvio", "observacao")
 NOME_METRICA = {"average_precision": "pr_auc", "roc_auc": "roc_auc", "neg_brier_score": "brier"}
 MELHORES = RAIZ / "experiments" / "melhores-hiperparametros.json"
-DOCUMENTOS = (RAIZ / "docs" / "decisoes-tecnicas.md", RAIZ / "README.md")
+DECISOES = RAIZ / "docs" / "decisoes-tecnicas.md"
+DOCUMENTOS = (DECISOES, RAIZ / "README.md")
+ARQUIVO_COMPARACAO = "tabela-modelos-comparacao.csv"
+ARQUIVO_DESCARTADOS = "tabela-modelos-descartados.csv"
 
 
 def metricas(cfg: dict) -> list[str]:
@@ -124,6 +129,17 @@ def escolhidos(execucao: pd.DataFrame) -> pd.DataFrame:
     return resumo[marcados]
 
 
+def hiperparametros_testados(execucao: pd.DataFrame, nome: str) -> dict[str, list]:
+    """Valores que variaram entre os candidatos de `nome` na execucao, na ordem em que aparecem."""
+    candidatos = [json.loads(h) for h in execucao.loc[execucao["modelo"] == nome, "hiperparametros"].unique()]
+    testados: dict[str, list] = {}
+    for candidato in candidatos:
+        for chave, valor in candidato.items():
+            if valor not in testados.setdefault(chave, []):
+                testados[chave].append(valor)
+    return {chave: valores for chave, valores in sorted(testados.items()) if len(valores) > 1}
+
+
 def tabela_comparacao(execucao: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Tabela comparativa derivada so das linhas do runs.csv (deterministica: sem tempos de ajuste)."""
     sel = escolhidos(execucao)
@@ -132,13 +148,15 @@ def tabela_comparacao(execucao: pd.DataFrame, cfg: dict) -> pd.DataFrame:
         do_modelo = sel[sel["modelo"] == nome].set_index("metrica")
         pr = do_modelo.loc["pr_auc"]
         todos = json.loads(pr["hiperparametros"])
-        da_grade = {k: todos[k] for k in sorted(cfg["modelos"][nome]["grade"])}
+        testados = hiperparametros_testados(execucao, nome)
         linhas.append({
             "modelo": nome,
             "familia": cfg["modelos"][nome]["familia"],
             "candidatos": int(execucao.loc[execucao["modelo"] == nome, "hiperparametros"].nunique()),
-            "hiperparametros_escolhidos": json.dumps(da_grade, sort_keys=True, ensure_ascii=False) if da_grade
+            "hiperparametros_testados": json.dumps(testados, sort_keys=True, ensure_ascii=False) if testados
             else "—",
+            "hiperparametros_escolhidos": json.dumps({k: todos[k] for k in testados}, sort_keys=True,
+                                                     ensure_ascii=False) if testados else "—",
             "pr_auc_validacao": float(pr["valor_validacao"]),
             "pr_auc_validacao_desvio": float(pr["desvio"]),
             "pr_auc_treino": float(pr["valor_treino"]),
@@ -160,12 +178,25 @@ def melhores_hiperparametros(execucao: pd.DataFrame, cfg: dict) -> dict:
             for nome in cfg["modelos"]}
 
 
+def _valores(hiperparametros: str) -> str:
+    """JSON -> texto legivel: {"C": [0.1, 1.0], "class_weight": null} -> C: 0.1, 1.0; class_weight: null"""
+    if hiperparametros == "—":
+        return hiperparametros
+
+    def um(v) -> str:
+        return json.dumps(v, ensure_ascii=False).strip('"')
+
+    return "; ".join(f"{k}: " + (", ".join(map(um, v)) if isinstance(v, list) else um(v))
+                     for k, v in json.loads(hiperparametros).items())
+
+
 def bloco_comparacao(tabela: pd.DataFrame, cfg: dict) -> str:
     md = pd.DataFrame({
         "modelo": tabela["modelo"],
         "família": tabela["familia"],
         "candidatos": tabela["candidatos"],
-        "hiperparâmetros escolhidos": tabela["hiperparametros_escolhidos"].map(lambda s: f"`{s}`" if s != "—" else s),
+        "hiperparâmetros testados": tabela["hiperparametros_testados"].map(_valores),
+        "hiperparâmetros escolhidos": tabela["hiperparametros_escolhidos"].map(_valores),
         "PR-AUC validação (média ± desvio)": [f"{fmt_dec(m)} ± {fmt_dec(d)}" for m, d in
                                               zip(tabela["pr_auc_validacao"], tabela["pr_auc_validacao_desvio"])],
         "PR-AUC treino": tabela["pr_auc_treino"].map(fmt_dec),
@@ -182,10 +213,13 @@ def bloco_comparacao(tabela: pd.DataFrame, cfg: dict) -> str:
         f"(`{melhor['modelo']}`) tem PR-AUC média de {fmt_dec(melhor['pr_auc_validacao'])}, contra "
         f"{fmt_dec(base['pr_auc_validacao'])} do baseline (ganho relativo de {fmt_pct(melhor['ganho_relativo_pr_auc_pct'])}). "
         f"A comparação entre famílias ainda é preliminar: {cfg['busca']['cv_interna']} folds, sem teste "
-        f"estatístico. A comparação com CV repetida, teste e IC é a E5.")
+        f"estatístico. Os valores vêm da mesma CV que escolheu os hiperparâmetros: o do escolhido é o maior "
+        f"entre os candidatos da família e, por isso, levemente otimista. A comparação com CV repetida, teste "
+        f"e IC, e o teste temporal de 2024, são a E5.")
     rodape = (f"Busca em grade com CV estratificada de {cfg['busca']['cv_interna']} folds no desenvolvimento "
-              f"(mesmos folds para todas as famílias), escolha pela PR-AUC. Gerado por `python -m src.pipeline "
-              f"--etapa modelos`; execuções por fold em `experiments/runs.csv`.")
+              f"(mesmos folds para todas as famílias), escolha pela PR-AUC. Parâmetros fixos de cada família em "
+              f"`configs/base.yaml`. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em "
+              f"`experiments/runs.csv`.")
     return f"{tabela_md(md)}\n\n{resposta}\n\n{rodape}"
 
 
@@ -193,7 +227,7 @@ def ajustar_todos(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, 
     instante = datetime.now(timezone.utc).isoformat(timespec="seconds")
     buscas, linhas = {}, []
     for nome in cfg["modelos"]:
-        print(f"[modelos] {nome}: {len(list(_combinacoes(nome, cfg)))} candidato(s) x {cfg['busca']['cv_interna']} folds")
+        print(f"[modelos] {nome}: {len(ParameterGrid(grade(nome, cfg)))} candidato(s) x {cfg['busca']['cv_interna']} folds")
         buscas[nome] = buscar(nome, cfg, X, y, mesorregioes, seed)
         linhas += linhas_runs(nome, cfg, buscas[nome], seed, commit, instante)
         melhor = buscas[nome].best_score_
@@ -206,22 +240,61 @@ def ajustar_todos(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, 
     return tabela_comparacao(execucao, cfg)
 
 
+def valores_no_fold(execucao: pd.DataFrame, fold: str = "1") -> pd.DataFrame:
+    """PR-AUC e ROC-AUC de validacao do escolhido de cada familia em um fold da busca."""
+    sel = escolhidos(execucao)[["modelo", "hiperparametros"]].drop_duplicates()
+    no_fold = execucao[execucao["fold"] == fold].merge(sel, on=["modelo", "hiperparametros"])
+    return no_fold.pivot(index="modelo", columns="metrica", values="valor_validacao")
+
+
+def bloco_descartados(execucao: pd.DataFrame, cfg: dict) -> str:
+    """Familias fora da comparacao (medidas em src/models/descartados.py) x escolhidos no mesmo fold."""
+    caminho = RAIZ / cfg["saidas"]["tabelas"] / ARQUIVO_DESCARTADOS
+    comando = "`python -m src.models.descartados --config configs/base.yaml`"
+    if not caminho.is_file():
+        return f"Medição ainda não feita: rode {comando}."
+    medidos = pd.read_csv(caminho, dtype={"fold": str, "hiperparametros": str})
+    fold, seed = medidos["fold"].iloc[0], int(medidos["seed"].iloc[0])
+    if seed != int(execucao["seed"].iloc[0]):  # outra semente = outros folds: a comparação não vale
+        return (f"Medição feita com a semente {seed}, e a execução mais recente da busca usa "
+                f"{int(execucao['seed'].iloc[0])}: refaça com {comando}.")
+    ref = valores_no_fold(execucao, fold)
+    comparados = tabela_comparacao(execucao, cfg).set_index("modelo")
+    linhas = [{"modelo": nome, "família": cfg["modelos"][nome]["familia"], "situação": "comparado (escolhido)",
+               "hiperparâmetros": _valores(comparados.loc[nome, "hiperparametros_escolhidos"]),
+               "pr": ref.loc[nome, "pr_auc"], "roc": ref.loc[nome, "roc_auc"], "observação": ""}
+              for nome in cfg["modelos"]]
+    linhas += [{"modelo": m.modelo, "família": m.familia, "situação": "fora (triagem)",
+                "hiperparâmetros": _valores(m.hiperparametros), "pr": m.pr_auc_validacao, "roc": m.roc_auc_validacao,
+                "observação": m.observacao if isinstance(m.observacao, str) else ""}
+               for m in medidos.itertuples()]
+    tabela = pd.DataFrame(linhas).sort_values("pr", ascending=False, kind="stable")
+    md = tabela.assign(**{f"PR-AUC (fold {fold})": tabela["pr"].map(fmt_dec),
+                          f"ROC-AUC (fold {fold})": tabela["roc"].map(fmt_dec)}).drop(columns=["pr", "roc"])
+    md = md[[c for c in md.columns if c != "observação"] + ["observação"]]
+    fora = tabela[tabela["situação"] == "fora (triagem)"].iloc[0]
+    dentro = tabela[(tabela["situação"] != "fora (triagem)") & (tabela["modelo"] != "baseline")].iloc[0]
+    relacao = "abaixo" if fora["pr"] < dentro["pr"] else "acima"
+    frase = (f"O melhor fora da comparação (`{fora['modelo']}`, {fora['hiperparâmetros']}) tem PR-AUC de "
+             f"{fmt_dec(fora['pr'])} no fold {fold}, {relacao} do `{dentro['modelo']}` escolhido no mesmo fold "
+             f"({fmt_dec(dentro['pr'])}).")
+    rodape = (f"Triagem num único fold (o fold {fold} da mesma CV da busca), com o pré-processamento da busca "
+              f"ajustado só no treino do fold. Medido por {comando}; os valores dos escolhidos vêm de "
+              f"`experiments/runs.csv`.")
+    return f"{tabela_md(md)}\n\n{frase}\n\n{rodape}"
+
+
 def gerar_relatorios(execucao: pd.DataFrame, cfg: dict, antes_de_gravar=None) -> None:
     """Tabela comparativa, JSON dos escolhidos e blocos dos .md a partir das linhas de uma execucao."""
     tabela = tabela_comparacao(execucao, cfg)
-    for documento in DOCUMENTOS:  # primeiro os documentos: se faltar marcador, nada e gravado
-        atualizar_blocos(documento, {"comparacao": bloco_comparacao(tabela, cfg)}, prefixo="modelos")
+    blocos = {documento: {"comparacao": bloco_comparacao(tabela, cfg)} for documento in DOCUMENTOS}
+    blocos[DECISOES]["descartados"] = bloco_descartados(execucao, cfg)
+    atualizar_varios(blocos, prefixo="modelos")  # primeiro os documentos: se faltar marcador, nada e gravado
     if antes_de_gravar:
         antes_de_gravar()
-    tabela.round(6).to_csv(RAIZ / cfg["saidas"]["tabelas"] / "tabela-modelos-comparacao.csv", index=False)
+    tabela.round(6).to_csv(RAIZ / cfg["saidas"]["tabelas"] / ARQUIVO_COMPARACAO, index=False)
     MELHORES.write_text(json.dumps(melhores_hiperparametros(execucao, cfg), indent=2, ensure_ascii=False,
                                    sort_keys=True) + "\n", encoding="utf-8")
-
-
-def _combinacoes(nome: str, cfg: dict):
-    from sklearn.model_selection import ParameterGrid
-
-    return ParameterGrid(grade(nome, cfg))
 
 
 def main(argv: list[str] | None = None) -> int:
