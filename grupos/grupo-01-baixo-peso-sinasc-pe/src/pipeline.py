@@ -54,15 +54,21 @@ def fixar_sementes(seed: int) -> None:
         pass
 
 
+CODIGO_RASTREADO = ("src", "configs", "requirements.txt")  # o que determina o resultado de uma execucao
+
+
 def versao_git() -> str:
+    """Commit atual (curto), com o sufixo `+alteracoes` se o codigo ou a configuracao
+    tem mudancas nao commitadas: nesse caso o commit sozinho nao reproduz a execucao."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], capture_output=True, text=True, cwd=RAIZ, timeout=10).stdout.strip()
+
     try:
-        return subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=RAIZ,
-            timeout=10,
-        ).stdout.strip() or "sem-git"
+        commit = git("rev-parse", "--short", "HEAD")
+        if not commit:
+            return "sem-git"
+        return f"{commit}+alteracoes" if git("status", "--porcelain", "--", *CODIGO_RASTREADO) else commit
     except (OSError, subprocess.SubprocessError):
         return "sem-git"
 
