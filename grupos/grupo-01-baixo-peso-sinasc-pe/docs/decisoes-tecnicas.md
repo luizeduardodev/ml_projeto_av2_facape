@@ -77,8 +77,8 @@ cada grade foi estendida até o escolhido ficar no interior (comentários em `co
 `experiments/runs.csv` só recebe linhas novas e guarda cinco execuções: as três buscas, mais uma repetição da
 2ª e uma da 3ª, com métricas idênticas às originais (a busca é determinística). A tabela abaixo é a da execução
 mais recente. As cinco registram o commit `027fae0`, o da E3, porque rodaram antes de o código da E4 ser
-commitado; por isso o campo `commit` dessas linhas não identifica o código que as gerou. Desde a correção, o
-campo recebe o sufixo `+alteracoes` quando `src/`, `configs/` ou `requirements.txt` têm mudanças não
+commitado; por isso o campo `commit` dessas linhas não identifica o código que as gerou. Desde o commit
+`c3da79b`, o campo recebe o sufixo `+alteracoes` quando `src/`, `configs/` ou `requirements.txt` têm mudanças não
 commitadas (`versao_git` em `src/pipeline.py`).
 
 **Resultados preliminares (E4):**
