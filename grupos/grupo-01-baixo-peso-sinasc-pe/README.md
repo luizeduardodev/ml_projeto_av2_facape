@@ -77,17 +77,29 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 2. pipeline: baixa e confere os dados (SHA-256), prepara, faz o split
-#    temporal, gera as figuras da EDA e monta o pré-processamento
+#    temporal, gera as figuras da EDA, monta o pré-processamento e ajusta
+#    os modelos (busca de hiperparâmetros)
 python -m src.pipeline --config configs/base.yaml
 python -m src.pipeline --config configs/base.yaml --etapa dados   # uma etapa só
 
 # 3. auditoria dos dados (reescreve as tabelas do dicionário de dados)
 python -m src.data.auditoria --config configs/base.yaml
 
+# 3b. regenera a tabela de modelos e os blocos a partir de experiments/runs.csv,
+#     sem refazer a busca
+python -m src.models.treino --config configs/base.yaml
+
 # 4. ou via Docker (ambiente limpo; validado na E6)
 docker build -t grupo-01-baixo-peso-sinasc-pe .
 docker run --rm grupo-01-baixo-peso-sinasc-pe
 ```
+
+- **Se o FTP do DATASUS estiver fora do ar** (aconteceu durante a E4: a conexão
+  abria, mas nenhum arquivo era transferido), obtenha os arquivos `DNPE2015.dbc`
+  a `DNPE2024.dbc` por outro meio e coloque-os em `data/raw/`. O pipeline não
+  baixa arquivos que já existem e confere o SHA-256 de cada um contra
+  `configs/hashes-dados-brutos.csv`: um arquivo diferente do registrado
+  interrompe a execução.
 
 - **Etapas do pipeline:** `dados` → `eda` → `features` → `modelos` →
   `avaliacao` (E5). A etapa ainda não implementada aparece como pendente, sem
