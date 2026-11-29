@@ -99,7 +99,8 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 - **Tempo estimado de execução:** cerca de 45 min na primeira vez, em uma máquina
   de 8 núcleos e 8 GB de RAM: de 5 a 6 min de download e leitura dos 10 arquivos
   `.dbc` (varia com a velocidade do FTP do DATASUS) e cerca de 40 min da busca de
-  hiperparâmetros (etapa `modelos`, 90 ajustes em sequência). Nas execuções
+  hiperparâmetros (etapa `modelos`: 34 candidatos × 3 folds, mais o reajuste do
+  escolhido de cada família, 106 ajustes em sequência). Nas execuções
   seguintes, a leitura usa o cache em `data/processed/`.
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
