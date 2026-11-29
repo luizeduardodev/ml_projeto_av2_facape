@@ -13,9 +13,7 @@ Saidas:
 from __future__ import annotations
 
 import argparse
-import re
 import sys
-from pathlib import Path
 
 import pandas as pd
 
@@ -25,39 +23,11 @@ from src.data.download import ler_registro
 from src.data.esquema import COLUNAS, POR_NOME, Coluna, origem
 from src.data.populacao import PESO_PLAUSIVEL, etapas_populacao, mascara_populacao, peso_numerico
 from src.data.preparar import IDADE_PLAUSIVEL, INTERNAS, remover_duplicatas
+from src.documentos import atualizar_blocos, fmt_int, fmt_pct, tabela_md
 
 DICIONARIO = RAIZ / "docs" / "dicionario-de-dados.md"
 MUNICIPIO_IGNORADO = "260000"
 CELULA_MINIMA = 10            # cruzamentos com menos registros nao sao publicados
-
-
-# ------------------------------------------------------------------ formatacao
-
-def fmt_int(valor: float) -> str:
-    return f"{int(valor):,}".replace(",", ".")
-
-
-def fmt_pct(valor: float, casas: int = 1) -> str:
-    return f"{valor:.{casas}f}".replace(".", ",") + "%"
-
-
-def tabela_md(df: pd.DataFrame) -> str:
-    cabecalho = "| " + " | ".join(map(str, df.columns)) + " |"
-    separador = "| " + " | ".join("---" for _ in df.columns) + " |"
-    linhas = ["| " + " | ".join(str(v).replace("|", "/") for v in linha) + " |"
-              for linha in df.itertuples(index=False)]
-    return "\n".join([cabecalho, separador, *linhas])
-
-
-def atualizar_blocos(caminho: Path, blocos: dict[str, str]) -> None:
-    texto = caminho.read_text(encoding="utf-8")
-    for nome, conteudo in blocos.items():
-        padrao = re.compile(
-            rf"(<!-- auditoria:{nome}:inicio -->).*?(<!-- auditoria:{nome}:fim -->)", re.DOTALL)
-        if not padrao.search(texto):
-            raise SystemExit(f"Marcador 'auditoria:{nome}' ausente em {caminho.name}")
-        texto = padrao.sub(lambda m, c=conteudo: f"{m.group(1)}\n{c}\n{m.group(2)}", texto)
-    caminho.write_text(texto, encoding="utf-8")
 
 
 # --------------------------------------------------------------------- calculo
