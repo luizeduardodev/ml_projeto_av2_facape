@@ -49,12 +49,12 @@ busca mais recente.
 **Resultados preliminares (E4):**
 
 <!-- modelos:comparacao:inicio -->
-| modelo | família | candidatos | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | ajuste (s) | teste (2024) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| baseline | trivial | 1 | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | 3,3 | reservado (E5) |
-| logistica | linear | 8 | `{"C": 1.0, "class_weight": null}` | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | 14,4 | reservado (E5) |
-| arvore | árvore de decisão | 16 | `{"max_depth": 12, "min_samples_leaf": 500}` | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | 9,0 | reservado (E5) |
-| boosting | ensemble (gradient boosting) | 9 | `{"learning_rate": 0.05, "max_leaf_nodes": 15}` | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | 38,4 | reservado (E5) |
+| modelo | família | candidatos | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | teste (2024) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | trivial | 1 | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | reservado (E5) |
+| logistica | linear | 8 | `{"C": 1.0, "class_weight": null}` | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | reservado (E5) |
+| arvore | árvore de decisão | 16 | `{"max_depth": 12, "min_samples_leaf": 500}` | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | reservado (E5) |
+| boosting | ensemble (gradient boosting) | 9 | `{"learning_rate": 0.05, "max_leaf_nodes": 15}` | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | reservado (E5) |
 
 **O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. A comparação com CV repetida, teste e IC é a E5.
 

@@ -16,6 +16,7 @@ Saidas:
 from __future__ import annotations
 
 import csv
+import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -110,29 +111,53 @@ def registrar_runs(caminho: Path, linhas: list[dict]) -> None:
         escritor.writerows(linhas)
 
 
-def tabela_comparacao(buscas: dict[str, GridSearchCV], cfg: dict) -> pd.DataFrame:
-    principal = cfg["busca"]["scoring"]
+def execucao_mais_recente(cfg: dict) -> pd.DataFrame:
+    """Linhas da execucao mais recente de experiments/runs.csv (a fonte dos relatorios)."""
+    runs = pd.read_csv(RAIZ / cfg["saidas"]["runs"], dtype={"fold": str, "hiperparametros": str})
+    return runs[runs["timestamp"] == runs["timestamp"].max()]
+
+
+def escolhidos(execucao: pd.DataFrame) -> pd.DataFrame:
+    """Uma linha por (modelo, metrica) com o resumo do candidato escolhido de cada familia."""
+    resumo = execucao[execucao["fold"] == "media"]
+    marcados = resumo["observacao"].fillna("").str.startswith("escolhido")
+    return resumo[marcados]
+
+
+def tabela_comparacao(execucao: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Tabela comparativa derivada so das linhas do runs.csv (deterministica: sem tempos de ajuste)."""
+    sel = escolhidos(execucao)
     linhas = []
-    for nome, busca in buscas.items():
-        r, i = busca.cv_results_, busca.best_index_
-        escolhidos = {k.removeprefix("modelo__"): v for k, v in busca.best_params_.items()}
+    for nome in cfg["modelos"]:
+        do_modelo = sel[sel["modelo"] == nome].set_index("metrica")
+        pr = do_modelo.loc["pr_auc"]
+        todos = json.loads(pr["hiperparametros"])
+        da_grade = {k: todos[k] for k in sorted(cfg["modelos"][nome]["grade"])}
         linhas.append({
             "modelo": nome,
             "familia": cfg["modelos"][nome]["familia"],
-            "candidatos": len(r["params"]),
-            "hiperparametros_escolhidos": json.dumps(escolhidos, sort_keys=True, ensure_ascii=False) if escolhidos
+            "candidatos": int(execucao.loc[execucao["modelo"] == nome, "hiperparametros"].nunique()),
+            "hiperparametros_escolhidos": json.dumps(da_grade, sort_keys=True, ensure_ascii=False) if da_grade
             else "—",
-            "pr_auc_validacao": float(r[f"mean_test_{principal}"][i]),
-            "pr_auc_validacao_desvio": float(r[f"std_test_{principal}"][i]),
-            "pr_auc_treino": float(r[f"mean_train_{principal}"][i]),
-            "roc_auc_validacao": float(r["mean_test_roc_auc"][i]),
-            "brier_validacao": -float(r["mean_test_neg_brier_score"][i]),
-            "tempo_medio_ajuste_s": float(r["mean_fit_time"][i]),
+            "pr_auc_validacao": float(pr["valor_validacao"]),
+            "pr_auc_validacao_desvio": float(pr["desvio"]),
+            "pr_auc_treino": float(pr["valor_treino"]),
+            "roc_auc_validacao": float(do_modelo.loc["roc_auc", "valor_validacao"]),
+            "brier_validacao": float(do_modelo.loc["brier", "valor_validacao"]),
         })
     tabela = pd.DataFrame(linhas)
     base = tabela.loc[tabela["modelo"] == "baseline", "pr_auc_validacao"].iloc[0]
     tabela["ganho_relativo_pr_auc_pct"] = 100 * (tabela["pr_auc_validacao"] - base) / base
     return tabela
+
+
+def melhores_hiperparametros(execucao: pd.DataFrame, cfg: dict) -> dict:
+    sel = escolhidos(execucao)
+    pr = sel[sel["metrica"] == "pr_auc"].set_index("modelo")
+    return {nome: {"familia": cfg["modelos"][nome]["familia"],
+                   "hiperparametros": json.loads(pr.loc[nome, "hiperparametros"]),
+                   "pr_auc_validacao": round(float(pr.loc[nome, "valor_validacao"]), 6)}
+            for nome in cfg["modelos"]}
 
 
 def bloco_comparacao(tabela: pd.DataFrame, cfg: dict) -> str:
@@ -148,7 +173,6 @@ def bloco_comparacao(tabela: pd.DataFrame, cfg: dict) -> str:
             lambda v: "—" if abs(v) < 1e-12 else ("+" if v > 0 else "") + fmt_pct(v)),
         "ROC-AUC validação": tabela["roc_auc_validacao"].map(fmt_dec),
         "Brier validação": tabela["brier_validacao"].map(fmt_dec),
-        "ajuste (s)": tabela["tempo_medio_ajuste_s"].map(lambda v: fmt_dec(v, 1)),
         "teste (2024)": "reservado (E5)",
     })
     melhor = tabela.loc[tabela["modelo"] != "baseline"].sort_values("pr_auc_validacao").iloc[-1]
@@ -175,20 +199,44 @@ def ajustar_todos(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, 
         melhor = buscas[nome].best_score_
         print(f"[modelos] {nome}: PR-AUC média na validação do escolhido = {melhor:.4f}")
 
-    tabela = tabela_comparacao(buscas, cfg)
+    # os relatorios saem das MESMAS linhas que vao para o runs.csv (passam por CSV para ter os mesmos tipos)
+    execucao = pd.read_csv(io.StringIO(pd.DataFrame(linhas, columns=COLUNAS_RUNS).to_csv(index=False)),
+                           dtype={"fold": str, "hiperparametros": str})
+    gerar_relatorios(execucao, cfg, antes_de_gravar=lambda: registrar_runs(RAIZ / cfg["saidas"]["runs"], linhas))
+    return tabela_comparacao(execucao, cfg)
+
+
+def gerar_relatorios(execucao: pd.DataFrame, cfg: dict, antes_de_gravar=None) -> None:
+    """Tabela comparativa, JSON dos escolhidos e blocos dos .md a partir das linhas de uma execucao."""
+    tabela = tabela_comparacao(execucao, cfg)
     for documento in DOCUMENTOS:  # primeiro os documentos: se faltar marcador, nada e gravado
         atualizar_blocos(documento, {"comparacao": bloco_comparacao(tabela, cfg)}, prefixo="modelos")
-    registrar_runs(RAIZ / cfg["saidas"]["runs"], linhas)
+    if antes_de_gravar:
+        antes_de_gravar()
     tabela.round(6).to_csv(RAIZ / cfg["saidas"]["tabelas"] / "tabela-modelos-comparacao.csv", index=False)
-    MELHORES.write_text(json.dumps(
-        {nome: {"familia": cfg["modelos"][nome]["familia"],
-                "hiperparametros": hiperparametros(nome, cfg, busca.best_params_),
-                "pr_auc_validacao": round(float(busca.best_score_), 6)} for nome, busca in buscas.items()},
-        indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
-    return tabela
+    MELHORES.write_text(json.dumps(melhores_hiperparametros(execucao, cfg), indent=2, ensure_ascii=False,
+                                   sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _combinacoes(nome: str, cfg: dict):
     from sklearn.model_selection import ParameterGrid
 
     return ParameterGrid(grade(nome, cfg))
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Regenera os relatorios da execucao mais recente do runs.csv, sem reajustar nada."""
+    import argparse
+
+    from src.config import carregar_config
+
+    parser = argparse.ArgumentParser(description="Relatórios da etapa de modelos a partir do runs.csv (G01).")
+    parser.add_argument("--config", default="configs/base.yaml")
+    cfg = carregar_config(parser.parse_args(argv).config)
+    gerar_relatorios(execucao_mais_recente(cfg), cfg)
+    print("[modelos] relatórios regenerados a partir da execução mais recente de experiments/runs.csv")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
