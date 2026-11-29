@@ -1,7 +1,7 @@
 # G01 — Risco de baixo peso ao nascer em Pernambuco (ODS 3.2)
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2 · Pasta
-> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E3
+> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E4
 
 ## Integrantes
 
@@ -89,21 +89,38 @@ docker build -t grupo-01-baixo-peso-sinasc-pe .
 docker run --rm grupo-01-baixo-peso-sinasc-pe
 ```
 
-- **Etapas do pipeline:** `dados` → `eda` → `features` → `modelos` (E4) →
-  `avaliacao` (E5). As etapas ainda não implementadas aparecem como pendentes,
-  sem interromper a execução.
+- **Etapas do pipeline:** `dados` → `eda` → `features` → `modelos` →
+  `avaliacao` (E5). A etapa ainda não implementada aparece como pendente, sem
+  interromper a execução. A etapa `modelos` acrescenta uma execução a
+  `experiments/runs.csv` a cada vez (registro que só cresce).
 - **EDA:** as figuras saem em `reports/figures/figura-eda-*.png`, com a leitura
   e a decisão de cada uma em
   [`notebooks/01-eda-baixo-peso.ipynb`](notebooks/01-eda-baixo-peso.ipynb).
-- **Tempo estimado de execução:** de 5 a 6 min na primeira vez, com download e
-  leitura dos 10 arquivos `.dbc` (medido em clone limpo; varia com a velocidade
-  do FTP do DATASUS). Depois, menos de 1 min (cache em `data/processed/`).
+- **Tempo estimado de execução:** cerca de 45 min na primeira vez, em uma máquina
+  de 8 núcleos e 8 GB de RAM: de 5 a 6 min de download e leitura dos 10 arquivos
+  `.dbc` (varia com a velocidade do FTP do DATASUS) e cerca de 40 min da busca de
+  hiperparâmetros (etapa `modelos`, 90 ajustes em sequência). Nas execuções
+  seguintes, a leitura usa o cache em `data/processed/`.
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
 
 ## 5. Resultados principais
 
-Disponíveis a partir da E4 (modelagem) e da E5 (comparação estatística).
+Resultados preliminares da E4. A comparação estatística (CV repetida, teste e IC) e o teste temporal em
+2024 entram na E5.
+
+<!-- modelos:comparacao:inicio -->
+| modelo | família | candidatos | hiperparâmetros escolhidos | PR-AUC validação (média ± desvio) | PR-AUC treino | ganho sobre o baseline | ROC-AUC validação | Brier validação | ajuste (s) | teste (2024) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | trivial | 1 | — | 0,0696 ± 0,0000 | 0,0696 | — | 0,5000 | 0,0648 | 3,3 | reservado (E5) |
+| logistica | linear | 8 | `{"C": 1.0, "class_weight": null}` | 0,1035 ± 0,0003 | 0,1042 | +48,6% | 0,6082 | 0,0641 | 14,4 | reservado (E5) |
+| arvore | árvore de decisão | 16 | `{"max_depth": 12, "min_samples_leaf": 500}` | 0,0950 ± 0,0009 | 0,1048 | +36,5% | 0,5931 | 0,0643 | 9,0 | reservado (E5) |
+| boosting | ensemble (gradient boosting) | 9 | `{"learning_rate": 0.05, "max_leaf_nodes": 15}` | 0,1067 ± 0,0007 | 0,1149 | +53,3% | 0,6131 | 0,0640 | 38,4 | reservado (E5) |
+
+**O modelo aprendeu algo além do trivial?** Na validação interna, o melhor modelo (`boosting`) tem PR-AUC média de 0,1067, contra 0,0696 do baseline (ganho relativo de 53,3%). A comparação entre famílias ainda é preliminar: 3 folds, sem teste estatístico. A comparação com CV repetida, teste e IC é a E5.
+
+Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds para todas as famílias), escolha pela PR-AUC. Gerado por `python -m src.pipeline --etapa modelos`; execuções por fold em `experiments/runs.csv`.
+<!-- modelos:comparacao:fim -->
 
 ## 6. Limitações
 
