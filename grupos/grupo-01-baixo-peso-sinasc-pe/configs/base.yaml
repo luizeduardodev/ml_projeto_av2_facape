@@ -50,26 +50,38 @@ validacao:
   metrica_principal: average_precision   # PR-AUC (classe positiva ≈ 7% na população)
   metrica_secundaria: recall
 
-modelos:
-  baseline:
-    tipo: dummy                    # dummy | logistic | decision-tree
+modelos:                           # uma função build_*() por família em src/models/familias.py
+  baseline:                        # preditor trivial: probabilidade = prevalência do treino (RQ-FOR-03)
+    familia: trivial
+    parametros: {strategy: prior}
+    grade: {}
+  logistica:                       # referência interpretável (RQ-MOD-04)
+    familia: linear
+    parametros: {max_iter: 2000}
+    grade:                         # 2ª busca: C = 10 acrescentado (1ª busca escolheu C = 1, a borda)
+      C: [0.01, 0.1, 1.0, 10.0]
+      class_weight: [null, balanced]
+  arvore:
+    familia: árvore de decisão
     parametros: {}
-  familia_1:
-    tipo: preencher
-    parametros:
-      preencher: null
-  familia_2:
-    tipo: preencher
-    parametros: {}
-  familia_3:
-    tipo: preencher
-    parametros: {}
+    grade:                         # 3ª busca: a 2ª escolheu profundidade 12 e folha 500, as maiores; árvore
+      max_depth: [8, 12, 16, 20]   # mais funda só ajuda com folha maior, então a grade cresce nas duas
+      min_samples_leaf: [100, 500, 1000, 2000]
+  boosting:
+    familia: ensemble (gradient boosting)
+    parametros: {max_iter: 1000, early_stopping: true, validation_fraction: 0.1, n_iter_no_change: 20,
+                 l2_regularization: 1.0}   # L2 0 x 1 na 1ª busca: diferença de 0,0002, abaixo do desvio entre folds
+    grade:                         # 2ª busca: bordas da 1ª (lr 0,05 e 15 folhas eram os menores valores)
+      learning_rate: [0.025, 0.05, 0.1]
+      max_leaf_nodes: [7, 15, 31]
 
 busca:
-  metodo: grid                     # grid | random
-  n_iter: 30
+  metodo: grid                     # busca em grade dentro de CV estratificada no desenvolvimento
   cv_interna: 3
-  scoring: preencher
+  scoring: average_precision       # métrica de escolha dos hiperparâmetros (PR-AUC)
+  metricas_secundarias: [roc_auc, neg_brier_score]
+  n_jobs: 1                        # sequencial: cada ajuste chega a ~1,2 GB (medido); com 8 GB de RAM,
+                                   # dois em paralelo levaram a máquina ao swap. O boosting já usa os núcleos.
 
 saidas:
   tabelas: reports/tables/

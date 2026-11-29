@@ -12,7 +12,8 @@ Etapas, em ordem:
   2. eda       -> figuras e tabelas da analise exploratoria (so desenvolvimento);
   3. features  -> monta o Pipeline de pre-processamento, confere vazamento e lista
                   os atributos gerados;
-  4. modelos   -> E4 (pendente);
+  4. modelos   -> baseline + tres familias, busca em grade em CV no desenvolvimento;
+                  experiments/runs.csv e tabela comparativa (E4);
   5. avaliacao -> E5 (pendente).
 
 O conjunto de teste e gravado na etapa `dados` e so e lido na avaliacao final.
@@ -223,7 +224,15 @@ def etapa_features(cfg: dict) -> None:
 
 
 def etapa_modelos(cfg: dict) -> None:
-    raise NotImplementedError("modelos: baseline e tres familias entram na E4")
+    """Baseline + tres familias com busca em grade em CV no desenvolvimento (o teste nao e lido)."""
+    from src.models.treino import ajustar_todos
+
+    desenvolvimento = ler_processado(cfg, ARQUIVO_DESENVOLVIMENTO)
+    X = desenvolvimento.drop(columns=["ANO", cfg["dados"]["alvo"]])
+    conferir_vazamento(X, cfg)
+    tabela = ajustar_todos(cfg, X, desenvolvimento[cfg["dados"]["alvo"]], mesorregioes(cfg),
+                           int(cfg["project"]["seed"]), versao_git())
+    print(f"[modelos] {len(tabela)} modelos; comparação em {cfg['saidas']['tabelas']}tabela-modelos-comparacao.csv")
 
 
 def etapa_avaliacao(cfg: dict) -> None:
@@ -252,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = carregar_config(args.config)
     seed = int(os.environ.get("SEED", cfg.get("project", {}).get("seed", 42)))
+    cfg.setdefault("project", {})["seed"] = seed  # semente efetiva, lida pelas etapas
     fixar_sementes(seed)
 
     for chave in ("tabelas", "figuras"):
