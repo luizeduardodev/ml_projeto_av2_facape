@@ -43,22 +43,33 @@ escolhidos da busca nesse fold:
 
 O melhor fora da comparação (`random_forest`, min_samples_leaf: 50) tem PR-AUC de 0,0998 no fold 1, abaixo do `boosting` escolhido no mesmo fold (0,1058).
 
-Triagem num único fold (o fold 1 da mesma CV da busca), com o pré-processamento da busca ajustado só no treino do fold. Medido por `python -m src.models.descartados --config configs/base.yaml`; os valores dos escolhidos vêm de `experiments/runs.csv`.
+Triagem num único fold (o fold 1 da mesma CV da busca), com o pré-processamento da busca ajustado só no treino do fold. Medido por `python -m src.models.descartados --config configs/base.yaml` (commit `d1bac98`); os valores dos escolhidos vêm de `experiments/runs.csv`.
 <!-- modelos:descartados:fim -->
 
 Nenhum dos dois supera a logística nem o boosting. O random forest fica acima da árvore, mas seria um segundo
 ensemble ao lado do boosting, que é melhor; a árvore segue na comparação como a família interpretável em forma
 de regras. O k-NN melhora devagar à medida que k cresce e, com k perto do tamanho do treino, tende a prever a
-prevalência para todos. Além disso, quase todo caso tem empate de distância no k-ésimo vizinho (depois da
-codificação, muitos registros têm exatamente os mesmos atributos), então quais vizinhos entram depende do
-desempate interno do algoritmo: os valores do k-NN mudam na 4ª casa decimal com a forma de calcular os
-vizinhos. A predição do k-NN também compara cada caso com os 390 mil registros de treino do fold, o que a
-torna a etapa mais lenta da triagem.
+prevalência para todos. Além disso, quase todos os casos têm empate de distância no k-ésimo vizinho. Depois
+do pré-processamento os atributos são discretos (categorias em 0/1 e a idade, em anos inteiros, nas
+splines), então as distâncias assumem poucos valores e muitos registros de treino ficam à mesma distância de
+cada caso. Registros idênticos explicam só uma parte disso: com k de 800 ou mais, nenhum caso do fold tem
+tantas cópias exatas no treino. Com o empate, quais vizinhos entram depende do desempate interno do
+algoritmo: os valores do k-NN mudam na 4ª casa decimal com a forma de calcular os vizinhos. A predição do
+k-NN também compara cada caso com os 390 mil registros de treino do fold, o que a torna a etapa mais lenta da
+triagem.
 
 **Como o ajuste é feito:** busca em grade (`busca` e `modelos.*.grade` em `configs/base.yaml`) dentro de CV
 estratificada no desenvolvimento, com os **mesmos folds** para todas as famílias e escolha pela PR-AUC.
 Cada candidato é o `Pipeline` inteiro, de modo que o pré-processamento também é reajustado no treino de
 cada fold. O teste (2024) não é usado.
+
+**Por que CV estratificada, e não `TimeSeriesSplit`:** cada registro é um nascimento diferente, e não uma
+medida repetida ao longo de uma série. A dependência temporal que existe, a prevalência que sobe com os anos,
+é tratada pela divisão cronológica externa: desenvolvimento em 2019–2023 e teste em 2024 (RQ-PRE-03). Com
+`TimeSeriesSplit` dentro do desenvolvimento, o primeiro fold treinaria só com o início do período, e cada
+candidato seria avaliado em validações de tamanhos e anos diferentes. O custo da CV aleatória é misturar os
+anos no treino e na validação, o que pode deixá-la otimista diante da mudança de distribuição; o teste em
+2024 mede esse efeito na E5.
 
 **Três buscas.** Um ótimo na borda da grade deixa em aberto se um valor além do testado seria melhor, então
 cada grade foi estendida até o escolhido ficar no interior (comentários em `configs/base.yaml`):
@@ -143,7 +154,7 @@ As figuras e os dados de cada uma estão em `reports/figures/figura-eda-*.png` e
 | `MESPRENAT` como categoria | mês como número | sobe de 5,43% (mês 1) para 8,66% (mês 5) e cai para 3,87% (mês 9), sem relação linear (figura 4) |
 | Histórico obstétrico com teto no percentil 99 e como categoria | contagens como número | relações em U (primeira gestação 8,15%, uma ou duas anteriores cerca de 5,97%) e caudas raras (figura 5) |
 | Ocupação pelo grande grupo da CBO, com os códigos especiais `9999xx` separados | 1º dígito para todos os códigos | o 1º dígito juntaria os códigos especiais ao grande grupo 9 (manutenção); eles têm prevalências entre 6,47% e 9,59% (figura 6) |
-| Desbalanceamento tratado no modelo (pesos de classe ou limiar), sem reamostrar | sobreamostragem (SMOTE ou similar) | cerca de 7% de positivos e 585.505 registros (figura 1): há casos positivos suficientes, e a reamostragem distorceria a calibração das probabilidades. Na E4, pesos de classe (`class_weight="balanced"`) foram testados na logística e mudaram a PR-AUC em no máximo 0,0002, abaixo do desvio entre folds: a PR-AUC só depende da ordenação dos casos. O desbalanceamento fica a cargo do limiar de decisão, escolhido na E5 para recall ≥ 0,70 |
+| Desbalanceamento tratado no modelo (pesos de classe ou limiar), sem reamostrar | sobreamostragem (SMOTE ou similar) | cerca de 7% de positivos e 585.505 registros (figura 1): há casos positivos suficientes, e a reamostragem distorceria a calibração das probabilidades. Na E4, pesos de classe (`class_weight="balanced"`) foram testados na logística e mudaram a PR-AUC em no máximo 0,00013, abaixo do desvio entre folds: a PR-AUC só depende da ordenação dos casos. O desbalanceamento fica a cargo do limiar de decisão, escolhido na E5 para recall ≥ 0,70 |
 
 ## 5. Decisões descartadas (e por quê)
 

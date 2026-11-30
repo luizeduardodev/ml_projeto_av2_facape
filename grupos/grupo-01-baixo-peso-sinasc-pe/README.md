@@ -89,7 +89,7 @@ python -m src.data.auditoria --config configs/base.yaml
 #     sem refazer a busca
 python -m src.models.treino --config configs/base.yaml
 
-# 3c. triagem das famílias fora da comparação (random forest e k-NN, 13 a 27 min;
+# 3c. triagem das famílias fora da comparação (random forest e k-NN, 11 a 27 min;
 #     fora do pipeline, depois da etapa dados)
 python -m src.models.descartados --config configs/base.yaml
 
