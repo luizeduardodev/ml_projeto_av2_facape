@@ -74,12 +74,13 @@ cada grade foi estendida até o escolhido ficar no interior (comentários em `co
 3. **3ª busca:** com profundidade até 20 e folha até 2.000, a árvore manteve profundidade 12 e folha 500, no
    interior. A superfície é quase plana: os melhores candidatos ficam dentro de um desvio entre folds.
 
-`experiments/runs.csv` só recebe linhas novas e guarda cinco execuções: as três buscas, mais uma repetição da
-2ª e uma da 3ª, com métricas idênticas às originais (a busca é determinística). A tabela abaixo é a da execução
-mais recente. As cinco registram o commit `027fae0`, o da E3, porque rodaram antes de o código da E4 ser
-commitado; por isso o campo `commit` dessas linhas não identifica o código que as gerou. Desde o commit
+`experiments/runs.csv` só recebe linhas novas e guarda seis execuções: as três buscas, mais uma repetição da
+2ª e duas da 3ª, com métricas idênticas às originais (a busca é determinística). A tabela abaixo é a da execução
+mais recente. As cinco primeiras registram o commit `027fae0`, o da E3, porque rodaram antes de o código da E4
+ser commitado; por isso o campo `commit` dessas linhas não identifica o código que as gerou. Desde o commit
 `c3da79b`, o campo recebe o sufixo `+alteracoes` quando `src/`, `configs/` ou `requirements.txt` têm mudanças não
-commitadas (`versao_git` em `src/pipeline.py`).
+commitadas (`versao_git` em `src/pipeline.py`). A sexta execução, a mais recente, foi feita num clone limpo do
+commit `846ff81` e registra esse commit.
 
 **Resultados preliminares (E4):**
 

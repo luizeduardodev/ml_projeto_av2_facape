@@ -12,7 +12,7 @@ ajustado so no treino do fold. O teste (2024) nao e lido.
     tambem a fracao de casos com empate de distancia no k-esimo vizinho: com esse empate,
     quais vizinhos entram depende so do desempate interno do algoritmo.
 
-Nao faz parte do pipeline (custa cerca de 13 min). So precisa ser refeito se o
+Nao faz parte do pipeline (custou de 13 a 27 min nas medicoes). So precisa ser refeito se o
 pre-processamento ou a secao `descartados` de configs/base.yaml mudar.
 
 Uso:   python -m src.models.descartados --config configs/base.yaml
