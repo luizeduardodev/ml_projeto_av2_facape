@@ -27,7 +27,7 @@ dados:
   limiar_peso_g: 2500
   municipio_local: "261110" # Petrolina (IBGE, 6 dígitos)
   coluna_tempo: ANO         # derivada do nome do arquivo
-  estratificar: true        # folds de CV estratificados pelo alvo (dentro do desenvolvimento)
+  estratificar: true        # folds da busca estratificados pelo alvo (src/models/treino.py, `folds`)
 
 preprocessamento:
   # decisões que precisam de justificativa em docs/decisoes-tecnicas.md
@@ -43,8 +43,8 @@ preprocessamento:
     QTDFILVIVO: 5
     QTDFILMORT: 2
 
-validacao:
-  esquema: stratified-k-fold       # stratified-k-fold | k-fold | time-series | group
+validacao:                         # protocolo da E5 (CV repetida); ainda não lido pelo código
+  esquema: stratified-k-fold      # stratified-k-fold | k-fold | time-series | group
   n_splits: 5
   n_repeats: 10
   metrica_principal: average_precision   # PR-AUC (classe positiva ≈ 7% na população)
@@ -101,7 +101,7 @@ saidas:
   ambiente: reports/environment.json
   runs: experiments/runs.csv
 
-teste_estatistico:
+teste_estatistico:                 # E5; ainda não lido pelo código
   metodo: preencher                # wilcoxon | mcnemar | friedman-nemenyi
   alpha: 0.05
   correcao: preencher              # bonferroni | holm | none

@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
-from sklearn.model_selection import GridSearchCV, ParameterGrid, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, KFold, ParameterGrid, StratifiedKFold
 
 from src.config import RAIZ
 from src.documentos import atualizar_varios, fmt_dec, fmt_pct, tabela_md
@@ -49,8 +49,10 @@ def valor(metrica: str, bruto: float) -> float:
     return -float(bruto) if metrica.startswith("neg_") else float(bruto)
 
 
-def folds(cfg: dict, seed: int) -> StratifiedKFold:
-    return StratifiedKFold(n_splits=cfg["busca"]["cv_interna"], shuffle=True, random_state=seed)
+def folds(cfg: dict, seed: int) -> StratifiedKFold | KFold:
+    """Folds da busca (e da triagem), estratificados pelo alvo se `dados.estratificar`."""
+    classe = StratifiedKFold if cfg["dados"]["estratificar"] else KFold
+    return classe(n_splits=cfg["busca"]["cv_interna"], shuffle=True, random_state=seed)
 
 
 def buscar(nome: str, cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: int) -> GridSearchCV:
@@ -224,6 +226,8 @@ def bloco_comparacao(tabela: pd.DataFrame, cfg: dict) -> str:
 
 
 def ajustar_todos(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: int, commit: str) -> pd.DataFrame:
+    if cfg["busca"]["metodo"] != "grid":
+        raise SystemExit(f"[modelos] busca.metodo = {cfg['busca']['metodo']!r}: só a busca em grade (grid) existe")
     instante = datetime.now(timezone.utc).isoformat(timespec="seconds")
     buscas, linhas = {}, []
     for nome in cfg["modelos"]:

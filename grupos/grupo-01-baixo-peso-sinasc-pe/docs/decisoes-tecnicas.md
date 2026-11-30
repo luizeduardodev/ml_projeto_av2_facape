@@ -20,7 +20,7 @@
 | ------- | ---------------------------------------- | ------------- |
 | trivial (baseline) | `DummyClassifier(strategy="prior")` | prevê a prevalência do treino para todos; a PR-AUC dele é a prevalência, a régua do “aprendeu algo além do trivial?” (RQ-FOR-03) |
 | linear | `LogisticRegression` | referência interpretável (RQ-MOD-04): coeficientes por atributo; com splines na idade e categorias, capta as relações não lineares da EDA |
-| árvore de decisão | `DecisionTreeClassifier` | segunda família interpretável, em forma de regras; capta interações sem precisar declará-las |
+| árvore de decisão | `DecisionTreeClassifier` | família baseada em árvore, distinta do ensemble (RQ-MOD-01); capta interações sem precisar declará-las. A escolhida, com profundidade 12, tem centenas de folhas (medido no treino do fold 1), grande demais para ler como regras: a referência interpretável é a logística |
 | ensemble (gradient boosting) | `HistGradientBoostingClassifier` | família de maior capacidade, que costuma ganhar em dados tabulares; rápida em 585 mil registros |
 
 **Fora da comparação:** random forest (um segundo ensemble) e k-NN (família baseada em distância). Os dois
@@ -47,9 +47,11 @@ Triagem num único fold (o fold 1 da mesma CV da busca), com o pré-processament
 <!-- modelos:descartados:fim -->
 
 Nenhum dos dois supera a logística nem o boosting. O random forest fica acima da árvore, mas seria um segundo
-ensemble ao lado do boosting, que é melhor; a árvore segue na comparação como a família interpretável em forma
-de regras. O k-NN melhora devagar à medida que k cresce e, com k perto do tamanho do treino, tende a prever a
-prevalência para todos. Além disso, quase todos os casos têm empate de distância no k-ésimo vizinho. Depois
+ensemble ao lado do boosting, que é melhor; a árvore segue na comparação como a terceira família distinta,
+ao lado da linear e do ensemble (o exemplo do RQ-MOD-01). O k-NN também seria uma família distinta e, com o
+maior k, fica um pouco acima da árvore no fold 1, numa diferença menor que o desvio da árvore entre folds. Ele
+melhora devagar à medida que k cresce e, com k perto do tamanho do treino, tende a prever a prevalência para
+todos. Além disso, quase todos os casos têm empate de distância no k-ésimo vizinho. Depois
 do pré-processamento os atributos são discretos (categorias em 0/1 e a idade, em anos inteiros, nas
 splines), então as distâncias assumem poucos valores e muitos registros de treino ficam à mesma distância de
 cada caso. Registros idênticos explicam só uma parte disso: com k de 800 ou mais, nenhum caso do fold tem
