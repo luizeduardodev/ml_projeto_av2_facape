@@ -253,11 +253,16 @@ def bloco_descartados(execucao: pd.DataFrame, cfg: dict) -> str:
     comando = "`python -m src.models.descartados --config configs/base.yaml`"
     if not caminho.is_file():
         return f"Medição ainda não feita: rode {comando}."
-    medidos = pd.read_csv(caminho, dtype={"fold": str, "hiperparametros": str})
-    fold, seed = medidos["fold"].iloc[0], int(medidos["seed"].iloc[0])
-    if seed != int(execucao["seed"].iloc[0]):  # outra semente = outros folds: a comparação não vale
-        return (f"Medição feita com a semente {seed}, e a execução mais recente da busca usa "
-                f"{int(execucao['seed'].iloc[0])}: refaça com {comando}.")
+    medidos = pd.read_csv(caminho, dtype={"fold": str, "hiperparametros": str, "commit": str})
+    # o fold 1 so e o mesmo da busca com a mesma semente e o mesmo numero de folds
+    cv_busca = (int(execucao["seed"].iloc[0]), execucao.loc[execucao["fold"] != "media", "fold"].nunique())
+    cv_medida = ((int(medidos["seed"].iloc[0]), int(medidos["cv_interna"].iloc[0]))
+                 if {"seed", "cv_interna"} <= set(medidos.columns) else None)
+    if cv_medida != cv_busca:
+        def cv(par): return f"semente {par[0]}, {par[1]} folds" if par else "semente e folds não registrados"
+        return (f"Medição feita com outra CV ({cv(cv_medida)}) que a da execução mais recente da busca "
+                f"({cv(cv_busca)}): refaça com {comando}.")
+    fold, commit = medidos["fold"].iloc[0], medidos["commit"].iloc[0]
     ref = valores_no_fold(execucao, fold)
     comparados = tabela_comparacao(execucao, cfg).set_index("modelo")
     linhas = [{"modelo": nome, "família": cfg["modelos"][nome]["familia"], "situação": "comparado (escolhido)",
@@ -279,8 +284,8 @@ def bloco_descartados(execucao: pd.DataFrame, cfg: dict) -> str:
              f"{fmt_dec(fora['pr'])} no fold {fold}, {relacao} do `{dentro['modelo']}` escolhido no mesmo fold "
              f"({fmt_dec(dentro['pr'])}).")
     rodape = (f"Triagem num único fold (o fold {fold} da mesma CV da busca), com o pré-processamento da busca "
-              f"ajustado só no treino do fold. Medido por {comando}; os valores dos escolhidos vêm de "
-              f"`experiments/runs.csv`.")
+              f"ajustado só no treino do fold. Medido por {comando} (commit `{commit}`); os valores dos "
+              f"escolhidos vêm de `experiments/runs.csv`.")
     return f"{tabela_md(md)}\n\n{frase}\n\n{rodape}"
 
 

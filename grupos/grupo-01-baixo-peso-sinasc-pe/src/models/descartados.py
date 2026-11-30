@@ -16,7 +16,8 @@ Nao faz parte do pipeline (custou de 13 a 27 min nas medicoes). So precisa ser r
 pre-processamento ou a secao `descartados` de configs/base.yaml mudar.
 
 Uso:   python -m src.models.descartados --config configs/base.yaml
-Saida: reports/tables/tabela-modelos-descartados.csv. O bloco `modelos:descartados` de
+Saida: reports/tables/tabela-modelos-descartados.csv (com data, commit, semente e numero de
+       folds da CV, para conferir que o fold 1 e o mesmo da busca). O bloco `modelos:descartados` de
        docs/decisoes-tecnicas.md, que compara estes valores com os dos escolhidos da busca
        no mesmo fold, e gerado junto com os demais relatorios de modelos.
 """
@@ -26,6 +27,7 @@ import argparse
 import json
 import os
 import time
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -72,9 +74,10 @@ def knn(spec: dict, seed: int, pre, Xtr, ytr, Xva):
 MEDIDORES = {"random_forest": random_forest, "knn": knn}
 
 
-def medir(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: int) -> pd.DataFrame:
+def medir(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: int, commit: str) -> pd.DataFrame:
     treino, validacao = next(folds(cfg, seed).split(np.zeros(len(y)), y))
     Xtr, ytr, Xva, yva = X.iloc[treino], y.iloc[treino], X.iloc[validacao], y.iloc[validacao]
+    instante = datetime.now(timezone.utc).isoformat(timespec="seconds")
     linhas = []
     for nome, spec in cfg["descartados"].items():
         inicio = time.time()
@@ -82,16 +85,17 @@ def medir(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: in
                                                         Xtr, ytr, Xva):
             pr = float(average_precision_score(yva, p))
             print(f"[descartados] {nome} {candidato}: PR-AUC {pr:.4f} ({time.time() - inicio:.0f} s) {observacao}")
-            linhas.append({"modelo": nome, "familia": spec["familia"],
+            linhas.append({"timestamp": instante, "commit": commit, "modelo": nome, "familia": spec["familia"],
                            "hiperparametros": json.dumps(candidato, sort_keys=True, ensure_ascii=False),
                            "parametros_fixos": json.dumps(spec["parametros"], sort_keys=True, ensure_ascii=False),
-                           "seed": seed, "fold": "1", "pr_auc_validacao": round(pr, 6),
+                           "seed": seed, "cv_interna": cfg["busca"]["cv_interna"], "fold": "1",
+                           "pr_auc_validacao": round(pr, 6),
                            "roc_auc_validacao": round(float(roc_auc_score(yva, p)), 6), "observacao": observacao})
     return pd.DataFrame(linhas)
 
 
 def main(argv: list[str] | None = None) -> int:
-    from src.pipeline import ARQUIVO_DESENVOLVIMENTO, conferir_vazamento, ler_processado, mesorregioes
+    from src.pipeline import ARQUIVO_DESENVOLVIMENTO, conferir_vazamento, ler_processado, mesorregioes, versao_git
 
     parser = argparse.ArgumentParser(description="Triagem das famílias fora da comparação (G01).")
     parser.add_argument("--config", default="configs/base.yaml")
@@ -100,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     desenvolvimento = ler_processado(cfg, ARQUIVO_DESENVOLVIMENTO)
     X = desenvolvimento.drop(columns=["ANO", cfg["dados"]["alvo"]])
     conferir_vazamento(X, cfg)
-    tabela = medir(cfg, X, desenvolvimento[cfg["dados"]["alvo"]], mesorregioes(cfg), seed)
+    tabela = medir(cfg, X, desenvolvimento[cfg["dados"]["alvo"]], mesorregioes(cfg), seed, versao_git())
     tabela.to_csv(RAIZ / cfg["saidas"]["tabelas"] / ARQUIVO_DESCARTADOS, index=False)
     gerar_relatorios(execucao_mais_recente(cfg), cfg)
     print(f"[descartados] {len(tabela)} candidatos em {cfg['saidas']['tabelas']}{ARQUIVO_DESCARTADOS}")

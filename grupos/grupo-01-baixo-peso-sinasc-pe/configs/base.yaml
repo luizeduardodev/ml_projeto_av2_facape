@@ -83,7 +83,7 @@ descartados:                       # triagem no fold 1, fora da comparação (sr
       min_samples_leaf: [50, 200]
   knn:
     familia: distância (k-NN)
-    parametros: {n_jobs: -1}       # atributos já padronizados no pré-processamento
+    parametros: {n_jobs: -1}       # pré-processamento da busca: numéricas padronizadas, categorias em 0/1
     grade:
       n_neighbors: [50, 200, 800, 3200]   # 1ª triagem parou em 800, a borda, com a PR-AUC subindo
 
