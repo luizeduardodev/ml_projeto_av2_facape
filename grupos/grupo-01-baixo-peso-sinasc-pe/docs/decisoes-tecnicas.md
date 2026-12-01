@@ -8,11 +8,27 @@
 | Item                               | Decisão                                       |
 | ---------------------------------- | --------------------------------------------- |
 | Split externo (holdout)            | temporal: 2024 inteiro (decidido na E2, ver seção 4) |
-| Esquema de CV                      | preencher (ex.: RepeatedStratifiedKFold 5×10) |
-| Folds compartilhados entre modelos | sim (obrigatório)                             |
+| Esquema de CV                      | aninhada: `RepeatedStratifiedKFold` com 5 repetições × 3 folds externos (15 medidas por modelo) e, dentro de cada fold externo, busca em grade com CV interna de 3 folds (`validacao` em `configs/base.yaml`) |
+| Folds compartilhados entre modelos | sim: a mesma lista de 15 folds externos para os 4 modelos (comparação pareada) |
 | Transformações                     | dentro do `Pipeline`, `fit` só no treino      |
-| Ajuste de hiperparâmetros          | busca em grade em CV estratificada de 3 folds no desenvolvimento (E4, seção 2) |
+| Ajuste de hiperparâmetros          | E4: busca em grade em CV de 3 folds no desenvolvimento (seção 2). E5: a busca é refeita no treino de cada fold externo, numa grade reduzida à vizinhança dos escolhidos da E4, e o escolhido é medido no fold externo, que não participou da escolha (RQ-MOD-02) |
 | Métrica de seleção                 | PR-AUC (`average_precision`)                  |
+| Modelo final                       | regra fixada antes da CV: o mais simples (logística < árvore < boosting) cuja diferença para o de maior PR-AUC média não se sustenta (seção 3) |
+| Limiar de decisão c                | o maior limiar com recall ≥ 0,70 nas predições fora do fold do modelo final, nas 5 repetições |
+| Teste de 2024                      | aberto uma única vez, depois de fixados modelo final, hiperparâmetros e limiar; `experiments/teste-2024.json` registra a abertura e impede mudar as decisões depois |
+
+**Por que a grade reduzida na CV aninhada:** a busca da E4 com as grades inteiras levou cerca de 40 min; refeita
+em cada um dos 15 folds externos, com treinos de dois terços do tamanho, seriam de 6 a 7 h numa máquina de 8 GB. Na E4 a superfície ficou quase plana,
+e os candidatos da grade reduzida são os que ficaram a menos de um desvio entre folds do melhor de cada família
+(comentários em `configs/base.yaml`). O custo é que a CV aninhada não testa se uma região distante da grade
+seria melhor; a E4 já tinha estendido cada grade até o escolhido ficar no interior.
+
+**Hiperparâmetros do modelo final:** os da busca da E4, que usou a mesma CV de 3 folds no desenvolvimento inteiro
+e contém todos os candidatos da grade reduzida (`hiperparametros_finais` em `src/evaluation/validacao.py` refaz a
+escolha restrita à grade reduzida e confere).
+
+<!-- avaliacao:cv:inicio -->
+<!-- avaliacao:cv:fim -->
 
 ## 2. Modelos comparados
 
@@ -112,13 +128,38 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
 
 ## 3. Teste estatístico (E5)
 
-- **Teste escolhido:** preencher — ver
-  [`docs/templates/tabela-teste-estatistico.md`](../../../docs/templates/tabela-teste-estatistico.md)
-- **Por que esse teste:** preencher (número de modelos, tipo de medida,
-  pareamento)
-- **Correção múltipla:** preencher
-- **Tamanho de efeito:** preencher
-- **Intervalo de confiança:** preencher (método: bootstrap / t)
+Fixado antes de rodar a CV aninhada (`teste_estatistico` em `configs/base.yaml`; tabela de decisão em
+[`docs/templates/tabela-teste-estatistico.md`](../../../docs/templates/tabela-teste-estatistico.md)):
+
+- **Teste escolhido:** Friedman como teste global e, como pós-teste, Wilcoxon pareado e bilateral para cada um
+  dos 6 pares de modelos.
+- **Por que esse teste:** são 4 modelos medidos nos mesmos 15 folds (medidas pareadas e contínuas), o caso de
+  Friedman com pós-teste na tabela de decisão. Para os pares, o Wilcoxon não exige normalidade das diferenças;
+  com 15 folds não há como checar a normalidade com segurança.
+- **Correção múltipla:** Holm sobre os 6 pares, que controla o erro da família como Bonferroni, mas perde menos
+  poder.
+- **Tamanho de efeito:** delta de Cliff (faixas de Romano et al., 2006) e a diferença de PR-AUC em valor absoluto
+  e relativo, com IC 95%.
+- **Intervalo de confiança:** na CV, t corrigido para CV repetida (Nadeau e Bengio, 2003; Bouckaert e Frank,
+  2004): os folds de uma CV repetida compartilham treino, e o IC ingênuo seria estreito demais. No teste de 2024,
+  bootstrap de 10.000 reamostragens dos registros; para a diferença entre dois modelos, as mesmas reamostragens.
+- **Quando uma diferença “se sustenta”:** p (Holm) < 0,05 **e** IC 95% corrigido da diferença sem o zero. O
+  Friedman e o Wilcoxon tratam os folds como independentes, e os folds de uma CV repetida não são; exigir também
+  o IC corrigido evita declarar diferença com base só nesse p otimista. “Não se sustenta” não significa que os
+  modelos são iguais: significa que os dados não sustentam a diferença.
+
+<!-- avaliacao:estatistica:inicio -->
+<!-- avaliacao:estatistica:fim -->
+
+### Teste temporal de 2024
+
+<!-- teste:resultado:inicio -->
+<!-- teste:resultado:fim -->
+
+**Desempenho por subgrupo (RQ-ÉT-02):**
+
+<!-- teste:subgrupos:inicio -->
+<!-- teste:subgrupos:fim -->
 
 ## 4. Decisões de dados
 

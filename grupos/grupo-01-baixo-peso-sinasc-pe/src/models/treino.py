@@ -118,9 +118,18 @@ def registrar_runs(caminho: Path, linhas: list[dict]) -> None:
         escritor.writerows(linhas)
 
 
+def ler_runs(cfg: dict) -> pd.DataFrame:
+    return pd.read_csv(RAIZ / cfg["saidas"]["runs"], dtype={"fold": str, "hiperparametros": str, "commit": str})
+
+
+def da_busca(runs: pd.DataFrame) -> pd.DataFrame:
+    """Linhas da busca da E4 (fold 1..k ou "media"); as da CV aninhada da E5 tem fold "r<rep>f<fold>"."""
+    return runs[runs["fold"].str.fullmatch(r"\d+|media")]
+
+
 def execucao_mais_recente(cfg: dict) -> pd.DataFrame:
-    """Linhas da execucao mais recente de experiments/runs.csv (a fonte dos relatorios)."""
-    runs = pd.read_csv(RAIZ / cfg["saidas"]["runs"], dtype={"fold": str, "hiperparametros": str})
+    """Linhas da execucao mais recente da busca em experiments/runs.csv (a fonte dos relatorios)."""
+    runs = da_busca(ler_runs(cfg))
     return runs[runs["timestamp"] == runs["timestamp"].max()]
 
 

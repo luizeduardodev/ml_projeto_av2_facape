@@ -123,8 +123,22 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 
 ## 5. Resultados principais (PR-AUC)
 
-Resultados preliminares da E4. A comparação estatística (CV repetida, teste e IC) e o teste temporal em
-2024 entram na E5. As famílias medidas e deixadas fora da comparação estão na seção 2 de
+### Teste temporal de 2024 (avaliação final)
+
+<!-- teste:resultado:inicio -->
+<!-- teste:resultado:fim -->
+
+### Validação cruzada aninhada no desenvolvimento (E5)
+
+<!-- avaliacao:cv:inicio -->
+<!-- avaliacao:cv:fim -->
+
+Testes estatísticos, regra de escolha do modelo final e desempenho por subgrupo: seções 1 e 3 de
+[`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
+
+### Busca de hiperparâmetros (E4, preliminar)
+
+As famílias medidas e deixadas fora da comparação estão na seção 2 de
 [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 
 <!-- modelos:comparacao:inicio -->

@@ -14,7 +14,8 @@ Etapas, em ordem:
                   os atributos gerados;
   4. modelos   -> baseline + tres familias, busca em grade em CV no desenvolvimento;
                   experiments/runs.csv e tabela comparativa (E4);
-  5. avaliacao -> E5 (pendente).
+  5. avaliacao -> CV aninhada e repetida (modelo final e limiar, src/evaluation/validacao.py)
+                  e avaliacao unica no teste de 2024 (src/evaluation/teste_final.py) (E5).
 
 O conjunto de teste e gravado na etapa `dados` e so e lido na avaliacao final.
 Nao ha notebook paralelo com a logica: o Docker executa AQUI.
@@ -242,7 +243,17 @@ def etapa_modelos(cfg: dict) -> None:
 
 
 def etapa_avaliacao(cfg: dict) -> None:
-    raise NotImplementedError("avaliacao: CV repetida e testes estatisticos entram na E5")
+    """CV aninhada e repetida no desenvolvimento (escolhe o modelo final e o limiar) e,
+    com essas decisoes congeladas, a avaliacao unica no teste de 2024."""
+    from src.evaluation import teste_final, validacao
+
+    desenvolvimento = ler_processado(cfg, ARQUIVO_DESENVOLVIMENTO)
+    X = desenvolvimento.drop(columns=["ANO", cfg["dados"]["alvo"]])
+    conferir_vazamento(X, cfg)
+    seed, mapa = int(cfg["project"]["seed"]), mesorregioes(cfg)
+    decisoes = validacao.executar(cfg, X, desenvolvimento[cfg["dados"]["alvo"]], mapa, seed, versao_git())
+    print(f"[avaliacao] modelo final: {decisoes['modelo_final']}; limiar {decisoes['limiar_cv']:.4f}")
+    teste_final.executar(cfg, mapa, seed, versao_git())
 
 
 ETAPAS = {

@@ -43,12 +43,16 @@ preprocessamento:
     QTDFILVIVO: 5
     QTDFILMORT: 2
 
-validacao:                         # protocolo da E5 (CV repetida); ainda não lido pelo código
-  esquema: stratified-k-fold      # stratified-k-fold | k-fold | time-series | group
-  n_splits: 5
-  n_repeats: 10
-  metrica_principal: average_precision   # PR-AUC (classe positiva ≈ 7% na população)
-  metrica_secundaria: recall
+validacao:                         # E5: CV aninhada e repetida no desenvolvimento (src/evaluation/validacao.py)
+  esquema: stratified-k-fold       # o único implementado; justificativa em docs/decisoes-tecnicas.md
+  n_splits: 3                      # folds externos por repetição
+  n_repeats: 5                     # 5 repetições × 3 folds = 15 medidas pareadas por modelo (RQ-EST-01)
+  cv_interna: 3                    # busca de hiperparâmetros refeita no treino de cada fold externo
+  grades:                          # vizinhança dos escolhidos da E4: candidatos a menos de um desvio do melhor
+    logistica: {C: [0.1, 1.0, 10.0]}                         # class_weight fixo (null): mudou ≤ 0,00013 na E4
+    arvore: {max_depth: [12, 16], min_samples_leaf: [500, 1000]}       # os 4 melhores da 3ª busca
+    boosting: {learning_rate: [0.025, 0.05], max_leaf_nodes: [7, 15]}  # 4 dos 5 melhores da 2ª busca
+  recall_alvo: 0.70                # limiar c: o maior limiar com recall ≥ 0,70 nas predições fora do fold
 
 modelos:                           # uma função build_*() por família em src/models/familias.py
   baseline:                        # preditor trivial: probabilidade = prevalência do treino (RQ-FOR-03)
@@ -101,7 +105,15 @@ saidas:
   ambiente: reports/environment.json
   runs: experiments/runs.csv
 
-teste_estatistico:                 # E5; ainda não lido pelo código
-  metodo: preencher                # wilcoxon | mcnemar | friedman-nemenyi
+teste_estatistico:                 # E5 (src/evaluation/estatistica.py); decidido antes de ver os resultados
+  global: friedman                 # 4 modelos, 15 folds pareados
+  pares: wilcoxon                  # pós-teste par a par (bilateral), com a diferença média e IC corrigido
+  correcao: holm                   # 6 pares
   alpha: 0.05
-  correcao: preencher              # bonferroni | holm | none
+  ordem_simplicidade: [logistica, arvore, boosting]   # do mais simples ao mais complexo
+  # modelo final: o mais simples cuja diferença para o de maior PR-AUC média não se sustenta
+  # (Wilcoxon com Holm não significativo OU IC 95% corrigido da diferença contendo zero)
+
+teste_final:                       # 2024, aberto uma única vez (src/evaluation/teste_final.py)
+  bootstrap: 10000                 # reamostragens para os IC 95% no teste
+  celula_minima: 10                # subgrupos com menos de 10 registros ou positivos não são publicados
