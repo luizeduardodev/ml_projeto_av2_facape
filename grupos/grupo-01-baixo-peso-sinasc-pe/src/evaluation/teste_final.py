@@ -128,13 +128,14 @@ def subgrupos(teste: pd.DataFrame, y: np.ndarray, sinal: np.ndarray, mesorregioe
         lista = [g for g in ordem.get(variavel, sorted(presentes - {"ignorada"}) + ["ignorada"]) if g in presentes]
         contagens = {g: contar((grupos == g).to_numpy()) for g in lista}
         # grupos com alguma celula < minimo sao juntados; se o grupo juntado ainda tiver celula < minimo,
-        # entra o menor dos restantes, ate nao haver celula pequena (nada suprimido, nada recuperavel por diferenca)
+        # entra o MAIOR dos restantes, o que menos distorce a estimativa dele, ate nao haver celula pequena
+        # (nada suprimido, nada recuperavel pela diferenca com o total)
         juntos = [g for g in lista if min(contagens[g].values()) < minimo]
         resto = [g for g in lista if g not in juntos]
         while juntos and min(contar(grupos.isin(juntos).to_numpy()).values()) < minimo and resto:
-            menor = min(resto, key=lambda g: contagens[g]["registros"])
-            resto.remove(menor)
-            juntos.append(menor)
+            maior = max(resto, key=lambda g: contagens[g]["registros"])
+            resto.remove(maior)
+            juntos.append(maior)
         for grupo in resto:
             linhas.append({"variavel": variavel, "grupo": grupo, **contagens[grupo]})
         if juntos:
@@ -224,8 +225,8 @@ def bloco_subgrupos(tabela: pd.DataFrame, cfg: dict) -> str:
     frase = "**Amplitude do recall por variável:** " + "; ".join(extremos) + "."
     rodape = (f"Modelo final no limiar c, no teste de 2024. IC 95% de Wilson. Grupos com menos de "
               f"{cfg['teste_final']['celula_minima']} registros, positivos, sinalizados, verdadeiros positivos, "
-              f"falsos negativos ou falsos positivos são juntados (“agrupados”), com o menor dos demais grupos se "
-              f"ainda faltar, para que nenhuma contagem publicada nem recuperável pela diferença com o total fique "
+              f"falsos negativos ou falsos positivos são juntados (“agrupados”), com o maior dos demais grupos se "
+              f"ainda faltar (o que menos muda a estimativa dele), para que nenhuma contagem publicada nem recuperável pela diferença com o total fique "
               f"abaixo do mínimo.")
     return "\n\n".join([tabela_md(md), frase, rodape])
 
