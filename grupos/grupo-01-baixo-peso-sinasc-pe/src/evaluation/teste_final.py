@@ -136,11 +136,14 @@ def subgrupos(teste: pd.DataFrame, y: np.ndarray, sinal: np.ndarray, mesorregioe
             maior = max(resto, key=lambda g: contagens[g]["registros"])
             resto.remove(maior)
             juntos.append(maior)
-        for grupo in resto:
-            linhas.append({"variavel": variavel, "grupo": grupo, **contagens[grupo]})
-        if juntos:
-            linhas.append({"variavel": variavel, "grupo": "agrupados: " + ", ".join(juntos),
-                           **contar(grupos.isin(juntos).to_numpy())})
+        ancora = max(juntos, key=lambda g: contagens[g]["registros"]) if juntos else None
+        for grupo in lista:  # na ordem natural; o grupo juntado fica no lugar do maior membro
+            if grupo in resto:
+                linhas.append({"variavel": variavel, "grupo": grupo, **contagens[grupo]})
+            elif grupo == ancora:
+                membros = [g for g in lista if g in juntos]
+                linhas.append({"variavel": variavel, "grupo": "agrupados: " + ", ".join(membros),
+                               **contar(grupos.isin(juntos).to_numpy())})
     tabela = pd.DataFrame(linhas)
     contagens_col = ["registros", "positivos", "sinalizados", "vp", "fn", "fp"]
     tabela["suprimido"] = tabela[contagens_col].min(axis=1) < minimo  # só se a variavel inteira for pequena
