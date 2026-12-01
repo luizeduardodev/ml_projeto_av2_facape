@@ -94,7 +94,7 @@ python -m src.models.treino --config configs/base.yaml
 #     fora do pipeline, depois da etapa dados)
 python -m src.models.descartados --config configs/base.yaml
 
-# 3d. etapa avaliacao em partes: CV aninhada (~1 h 40 min), relatórios da CV a
+# 3d. etapa avaliacao em partes: CV aninhada (1 h 40 min a 3 h 10 min), relatórios da CV a
 #     partir do runs.csv, decisões refeitas do cache de predições, e o teste
 #     de 2024 (~5 min; recusa-se a rodar se as decisões mudaram depois da abertura)
 python -m src.evaluation.validacao --config configs/base.yaml
@@ -120,14 +120,15 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 - **EDA:** as figuras saem em `reports/figures/figura-eda-*.png`, com a leitura
   e a decisão de cada uma em
   [`notebooks/01-eda-baixo-peso.ipynb`](notebooks/01-eda-baixo-peso.ipynb).
-- **Tempo estimado de execução:** cerca de 2 h 30 min na primeira vez, em uma
-  máquina de 8 núcleos e 8 GB de RAM: de 5 a 6 min de download e leitura dos 10
-  arquivos `.dbc` (varia com a velocidade do FTP do DATASUS), cerca de 40 min da
-  busca de hiperparâmetros (etapa `modelos`: 34 candidatos × 3 folds, mais o
-  reajuste do escolhido de cada família, 106 ajustes em sequência), cerca de
-  1 h 40 min da CV aninhada e cerca de 5 min do teste de 2024 (etapa
-  `avaliacao`). Nas execuções seguintes, a leitura usa o cache em
-  `data/processed/`.
+- **Tempo estimado de execução:** de 2 h 30 min a 4 h 15 min na primeira vez,
+  em uma máquina de 8 núcleos e 8 GB de RAM (o tempo maior foi medido na
+  reprodução em clone limpo, com a máquina dividida com outros programas): de 5
+  a 11 min de download, leitura dos 10 arquivos `.dbc` e EDA (varia com a
+  velocidade do FTP do DATASUS), de 40 a 50 min da busca de hiperparâmetros
+  (etapa `modelos`: 34 candidatos × 3 folds, mais o reajuste do escolhido de
+  cada família, 106 ajustes em sequência), de 1 h 40 min a 3 h 10 min da CV
+  aninhada e cerca de 5 min do teste de 2024 (etapa `avaliacao`). Nas execuções
+  seguintes, a leitura usa o cache em `data/processed/`.
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
 

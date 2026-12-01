@@ -16,7 +16,7 @@ Saidas:
   * data/processed/predicoes-cv.npz -> predicoes fora do fold (cache, fora do Git);
   * relatorios de src/evaluation/comparacao.py.
 
-Uso: python -m src.evaluation.validacao --config configs/base.yaml   (~1 h 40 min; etapa `avaliacao`)
+Uso: python -m src.evaluation.validacao --config configs/base.yaml   (1 h 40 min a 3 h 10 min; etapa `avaliacao`)
 """
 from __future__ import annotations
 

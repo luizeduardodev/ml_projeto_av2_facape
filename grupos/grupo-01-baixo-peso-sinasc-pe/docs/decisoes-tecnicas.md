@@ -18,7 +18,8 @@
 | Teste de 2024                      | aberto uma única vez, depois de fixados modelo final, hiperparâmetros e limiar; `experiments/teste-2024.json` registra a abertura e impede mudar as decisões depois |
 
 **Por que a grade reduzida na CV aninhada:** a busca da E4 com as grades inteiras levou cerca de 40 min; refeita
-em cada um dos 15 folds externos, com treinos de dois terços do tamanho, seriam de 6 a 7 h numa máquina de 8 GB. Na E4 a superfície ficou quase plana,
+em cada um dos 15 folds externos, com treinos de dois terços do tamanho, seriam de 6 a 7 h numa máquina de 8 GB, e mais com a máquina ocupada (a própria CV aninhada com a grade reduzida
+levou 1 h 40 min numa execução e 3 h 10 min na reprodução em clone limpo). Na E4 a superfície ficou quase plana,
 e os candidatos da grade reduzida são os que ficaram a menos de um desvio entre folds do melhor de cada família
 (comentários em `configs/base.yaml`). O custo é que a CV aninhada não testa se uma região distante da grade
 seria melhor; a E4 já tinha estendido cada grade até o escolhido ficar no interior.
