@@ -116,4 +116,4 @@ teste_estatistico:                 # E5 (src/evaluation/estatistica.py); decidid
 
 teste_final:                       # 2024, aberto uma única vez (src/evaluation/teste_final.py)
   bootstrap: 10000                 # reamostragens para os IC 95% no teste
-  celula_minima: 10                # subgrupos com menos de 10 registros ou positivos não são publicados
+  celula_minima: 10                # nenhuma contagem publicada por subgrupo abaixo de 10 (grupos pequenos são juntados)

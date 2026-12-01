@@ -11,7 +11,7 @@ forem outras: mudar o modelo ou o limiar depois de ver o teste invalidaria a ava
     registros de 2024, as mesmas reamostragens para todos os modelos: diferencas pareadas);
   * para o modelo final no limiar c: recall, precisao, sinalizados e matriz de confusao;
   * recall e precisao por subgrupo (raca/cor e faixa etaria da mae, mesorregiao, Petrolina),
-    com IC de Wilson; subgrupos com celula < `teste_final.celula_minima` nao sao publicados.
+    com IC de Wilson; grupos com celula < `teste_final.celula_minima` sao juntados ("agrupados").
 
 Uso: python -m src.evaluation.teste_final --config configs/base.yaml   (etapa `avaliacao`)
 """
@@ -101,7 +101,8 @@ def avaliar(y: np.ndarray, predicoes: dict[str, np.ndarray], final: str, limiar:
 # --------------------------------------------------------------------- subgrupos
 
 def subgrupos(teste: pd.DataFrame, y: np.ndarray, sinal: np.ndarray, mesorregioes: dict, cfg: dict) -> pd.DataFrame:
-    idade = pd.to_numeric(teste["IDADEMAE"], errors="coerce")
+    # float numpy: com pd.NA, as comparacoes dariam booleanos anulaveis, que o np.select rejeita
+    idade = pd.to_numeric(teste["IDADEMAE"], errors="coerce").astype(float).to_numpy()
     municipio = teste["CODMUNRES"].astype("string")
     variaveis = {
         "raça/cor da mãe": teste["RACACORMAE"].astype("string").map(RACA).fillna("ignorada"),
@@ -116,22 +117,32 @@ def subgrupos(teste: pd.DataFrame, y: np.ndarray, sinal: np.ndarray, mesorregioe
              "faixa etária da mãe": ["< 20 anos", "20 a 34 anos", "35 anos ou mais", "ignorada"],
              "município": ["Petrolina", "demais municípios"]}
     minimo, linhas = cfg["teste_final"]["celula_minima"], []
+
+    def contar(mascara: np.ndarray) -> dict[str, int]:
+        yg, sg = y[mascara], sinal[mascara]
+        return {"registros": int(mascara.sum()), "positivos": int(yg.sum()), "sinalizados": int(sg.sum()),
+                "vp": int((yg * sg).sum()), "fn": int((yg * (1 - sg)).sum()), "fp": int(((1 - yg) * sg).sum())}
+
     for variavel, grupos in variaveis.items():
         presentes = set(grupos.unique())
-        lista = ordem.get(variavel, sorted(presentes - {"ignorada"}) + ["ignorada"])
-        for grupo in [g for g in lista if g in presentes]:
-            g = (grupos == grupo).to_numpy()
-            yg, sg = y[g], sinal[g]
-            vp, fn, fp = int((yg * sg).sum()), int((yg * (1 - sg)).sum()), int(((1 - yg) * sg).sum())
-            linhas.append({"variavel": variavel, "grupo": grupo, "registros": int(g.sum()), "positivos": int(yg.sum()),
-                           "sinalizados": int(sg.sum()), "vp": vp, "fn": fn, "fp": fp})
+        lista = [g for g in ordem.get(variavel, sorted(presentes - {"ignorada"}) + ["ignorada"]) if g in presentes]
+        contagens = {g: contar((grupos == g).to_numpy()) for g in lista}
+        # grupos com alguma celula < minimo sao juntados; se o grupo juntado ainda tiver celula < minimo,
+        # entra o menor dos restantes, ate nao haver celula pequena (nada suprimido, nada recuperavel por diferenca)
+        juntos = [g for g in lista if min(contagens[g].values()) < minimo]
+        resto = [g for g in lista if g not in juntos]
+        while juntos and min(contar(grupos.isin(juntos).to_numpy()).values()) < minimo and resto:
+            menor = min(resto, key=lambda g: contagens[g]["registros"])
+            resto.remove(menor)
+            juntos.append(menor)
+        for grupo in resto:
+            linhas.append({"variavel": variavel, "grupo": grupo, **contagens[grupo]})
+        if juntos:
+            linhas.append({"variavel": variavel, "grupo": "agrupados: " + ", ".join(juntos),
+                           **contar(grupos.isin(juntos).to_numpy())})
     tabela = pd.DataFrame(linhas)
-    contagens = ["registros", "positivos", "sinalizados", "vp", "fn", "fp"]
-    tabela["suprimido"] = tabela[contagens].min(axis=1) < minimo
-    # supressao complementar: um unico suprimido na variavel seria recuperavel pela diferenca com o total
-    for variavel, g in tabela.groupby("variavel"):
-        if g["suprimido"].sum() == 1:
-            tabela.loc[g[~g["suprimido"]]["registros"].idxmin(), "suprimido"] = True
+    contagens_col = ["registros", "positivos", "sinalizados", "vp", "fn", "fp"]
+    tabela["suprimido"] = tabela[contagens_col].min(axis=1) < minimo  # só se a variavel inteira for pequena
     tabela["prevalencia"] = tabela["positivos"] / tabela["registros"]
     tabela["recall"] = tabela["vp"] / tabela["positivos"]
     tabela["precisao"] = tabela["vp"] / tabela["sinalizados"]
@@ -213,8 +224,9 @@ def bloco_subgrupos(tabela: pd.DataFrame, cfg: dict) -> str:
     frase = "**Amplitude do recall por variável:** " + "; ".join(extremos) + "."
     rodape = (f"Modelo final no limiar c, no teste de 2024. IC 95% de Wilson. Grupos com menos de "
               f"{cfg['teste_final']['celula_minima']} registros, positivos, sinalizados, verdadeiros positivos, "
-              f"falsos negativos ou falsos positivos não são publicados, e um segundo grupo é suprimido quando só um "
-              f"o seria (para não ser recuperado pela diferença com o total).")
+              f"falsos negativos ou falsos positivos são juntados (“agrupados”), com o menor dos demais grupos se "
+              f"ainda faltar, para que nenhuma contagem publicada nem recuperável pela diferença com o total fique "
+              f"abaixo do mínimo.")
     return "\n\n".join([tabela_md(md), frase, rodape])
 
 
