@@ -1,0 +1,7 @@
+metrica,valor,ic95_inf,ic95_sup
+recall,0.679384,0.669116,0.689722
+precisao,0.092101,0.089682,0.09447
+sinalizados,0.54362,0.54058,0.546613
+delta_pr_auc_boosting_menos_baseline,0.032923,0.029844,0.036662
+delta_pr_auc_boosting_menos_logistica,0.002335,0.000576,0.004353
+delta_pr_auc_boosting_menos_arvore,0.00871,0.006597,0.011157

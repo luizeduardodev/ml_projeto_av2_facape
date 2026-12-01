@@ -1,0 +1,5 @@
+real,previsto,registros,pct_total
+baixo peso,sinalizada,5253,5.006815
+baixo peso,nao sinalizada,2479,2.36282
+peso >= 2500 g,sinalizada,51782,49.355205
+peso >= 2500 g,nao sinalizada,45403,43.27516

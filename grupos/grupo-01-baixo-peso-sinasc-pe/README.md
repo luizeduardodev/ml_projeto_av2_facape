@@ -1,7 +1,7 @@
 # G01 — Risco de baixo peso ao nascer em Pernambuco (ODS 3.2)
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2 · Pasta
-> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E4
+> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E5
 
 ## Integrantes
 
@@ -77,8 +77,9 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 # 2. pipeline: baixa e confere os dados (SHA-256), prepara, faz o split
-#    temporal, gera as figuras da EDA, monta o pré-processamento e ajusta
-#    os modelos (busca de hiperparâmetros)
+#    temporal, gera as figuras da EDA, monta o pré-processamento, ajusta
+#    os modelos (busca de hiperparâmetros), roda a CV aninhada e avalia o
+#    modelo final uma vez no teste de 2024
 python -m src.pipeline --config configs/base.yaml
 python -m src.pipeline --config configs/base.yaml --etapa dados   # uma etapa só
 
@@ -93,6 +94,14 @@ python -m src.models.treino --config configs/base.yaml
 #     fora do pipeline, depois da etapa dados)
 python -m src.models.descartados --config configs/base.yaml
 
+# 3d. etapa avaliacao em partes: CV aninhada (~1 h 40 min), relatórios da CV a
+#     partir do runs.csv, decisões refeitas do cache de predições, e o teste
+#     de 2024 (~5 min; recusa-se a rodar se as decisões mudaram depois da abertura)
+python -m src.evaluation.validacao --config configs/base.yaml
+python -m src.evaluation.comparacao --config configs/base.yaml
+python -m src.evaluation.validacao --config configs/base.yaml --de-cache
+python -m src.evaluation.teste_final --config configs/base.yaml
+
 # 4. ou via Docker (ambiente limpo; validado na E6)
 docker build -t grupo-01-baixo-peso-sinasc-pe .
 docker run --rm grupo-01-baixo-peso-sinasc-pe
@@ -106,18 +115,19 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
   interrompe a execução.
 
 - **Etapas do pipeline:** `dados` → `eda` → `features` → `modelos` →
-  `avaliacao` (E5). A etapa ainda não implementada aparece como pendente, sem
-  interromper a execução. A etapa `modelos` acrescenta uma execução a
+  `avaliacao`. As etapas `modelos` e `avaliacao` acrescentam uma execução a
   `experiments/runs.csv` a cada vez (registro que só cresce).
 - **EDA:** as figuras saem em `reports/figures/figura-eda-*.png`, com a leitura
   e a decisão de cada uma em
   [`notebooks/01-eda-baixo-peso.ipynb`](notebooks/01-eda-baixo-peso.ipynb).
-- **Tempo estimado de execução:** cerca de 45 min na primeira vez, em uma máquina
-  de 8 núcleos e 8 GB de RAM: de 5 a 6 min de download e leitura dos 10 arquivos
-  `.dbc` (varia com a velocidade do FTP do DATASUS) e cerca de 40 min da busca de
-  hiperparâmetros (etapa `modelos`: 34 candidatos × 3 folds, mais o reajuste do
-  escolhido de cada família, 106 ajustes em sequência). Nas execuções
-  seguintes, a leitura usa o cache em `data/processed/`.
+- **Tempo estimado de execução:** cerca de 2 h 30 min na primeira vez, em uma
+  máquina de 8 núcleos e 8 GB de RAM: de 5 a 6 min de download e leitura dos 10
+  arquivos `.dbc` (varia com a velocidade do FTP do DATASUS), cerca de 40 min da
+  busca de hiperparâmetros (etapa `modelos`: 34 candidatos × 3 folds, mais o
+  reajuste do escolhido de cada família, 106 ajustes em sequência), cerca de
+  1 h 40 min da CV aninhada e cerca de 5 min do teste de 2024 (etapa
+  `avaliacao`). Nas execuções seguintes, a leitura usa o cache em
+  `data/processed/`.
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
 
@@ -126,6 +136,18 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 ### Teste temporal de 2024 (avaliação final)
 
 <!-- teste:resultado:inicio -->
+| modelo | PR-AUC [IC 95%] | Δ PR-AUC do `boosting` [IC 95%] | ROC-AUC [IC 95%] | Brier [IC 95%] |
+| --- | --- | --- | --- | --- |
+| baseline | 0,0737 [0,0721; 0,0752] | 0,0329 [0,0298; 0,0367] | 0,5000 [0,5000; 0,5000] | 0,0683 [0,0669; 0,0696] |
+| logistica | 0,1043 [0,1008; 0,1082] | 0,0023 [0,0006; 0,0044] | 0,6025 [0,5962; 0,6091] | 0,0677 [0,0663; 0,0690] |
+| arvore | 0,0979 [0,0947; 0,1014] | 0,0087 [0,0066; 0,0112] | 0,5889 [0,5824; 0,5954] | 0,0679 [0,0665; 0,0692] |
+| **boosting** (final) | 0,1066 [0,1030; 0,1110] | — | 0,6041 [0,5976; 0,6106] | 0,0676 [0,0663; 0,0689] |
+
+**No limiar c = 0,0619** (fixado na CV, com recall de 0,700 lá): recall de 0,679 [0,669; 0,690], precisão de 0,092 [0,090; 0,094] e 54,4% das gestantes sinalizadas. Matriz de confusão: 5.253 verdadeiros positivos, 2.479 falsos negativos, 51.782 falsos positivos e 45.403 verdadeiros negativos.
+
+Na prática, o recall no teste fica abaixo da meta de 0,70 (o IC inteiro fica abaixo dela); cada gestante corretamente sinalizada vem acompanhada de cerca de 9,9 sinalizadas sem baixo peso.
+
+Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões de `experiments/decisoes-e5.json`. Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
 <!-- teste:resultado:fim -->
 
 ### Validação cruzada aninhada no desenvolvimento (E5)
@@ -176,6 +198,15 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
 - Não se aplica a gestações múltiplas nem a gestantes que não fizeram pré-natal:
   os dois grupos ficaram fora da população e têm prevalência maior de baixo
   peso.
+- O modelo separa pouco o risco: para achar cerca de 70% dos casos, sinaliza mais
+  da metade das gestantes, e a maioria das sinalizadas não terá baixo peso. Serve
+  para priorizar uma consulta extra de baixo custo, não para concentrar recursos
+  escassos.
+- O limiar fixado na validação deu, em 2024, recall abaixo da meta de 0,70; em uso
+  real, ele teria de ser revisto a cada ano.
+- Com limiar único, o recall é menor para mães de 20 a 34 anos, pardas e de
+  raça/cor ignorada (seção 3 de
+  [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md)).
 
 ## 7. Uso responsável
 
@@ -185,9 +216,13 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
   código do estabelecimento, lote, contador e naturalidade são removidos. O
   município entra agregado por região. Nenhuma tabela publicada tem célula com
   menos de 10 registros, e `data/raw/` não é versionado.
-- **Desempenho por subgrupo:** recall e precisão por raça/cor da mãe, faixa
-  etária da mãe e mesorregião de residência (IBGE), com destaque para Petrolina
-  (entrega E5).
+- **Não usar como único critério de encaminhamento:** o recall varia entre
+  subgrupos (raça/cor e idade da mãe, mesorregião); a avaliação clínica de rotina
+  do pré-natal continua valendo para todas as gestantes, e o desempenho por
+  subgrupo deve ser acompanhado a cada ano de uso.
+- **Desempenho por subgrupo:** recall e precisão no teste de 2024 por raça/cor da
+  mãe, faixa etária da mãe, mesorregião de residência (IBGE) e Petrolina, na
+  seção 3 de [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 - **Uso de IA generativa:** Claude Code (Anthropic) foi usado para pesquisar as
   fontes de dados, escrever o código (`src/`), gerar as figuras da EDA e redigir
   a proposta, o dicionário de dados, as decisões técnicas, o notebook e este

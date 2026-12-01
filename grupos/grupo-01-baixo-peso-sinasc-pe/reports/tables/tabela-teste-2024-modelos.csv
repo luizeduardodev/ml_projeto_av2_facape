@@ -1,0 +1,5 @@
+modelo,familia,pr_auc,pr_auc_ic95_inf,pr_auc_ic95_sup,roc_auc,roc_auc_ic95_inf,roc_auc_ic95_sup,brier,brier_ic95_inf,brier_ic95_sup
+baseline,trivial,0.073696,0.072114,0.075241,0.5,0.5,0.5,0.068282,0.06692,0.069611
+logistica,linear,0.104285,0.100757,0.108211,0.60251,0.596163,0.609087,0.067671,0.066325,0.068977
+arvore,árvore de decisão,0.09791,0.094728,0.101374,0.5889,0.582395,0.595357,0.067876,0.066521,0.069182
+boosting,ensemble (gradient boosting),0.10662,0.102956,0.110956,0.604051,0.59761,0.610607,0.06762,0.066279,0.068925

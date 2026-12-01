@@ -186,13 +186,88 @@ Cada modelo no maior limiar com recall ≥ 0,70 nas predições fora do fold das
 
 ### Teste temporal de 2024
 
+**Como o teste foi aberto.** Modelo final, hiperparâmetros e limiar foram congelados no commit `3cb1f34`, antes
+de qualquer leitura de `teste.pkl`; `experiments/teste-2024.json` registra a abertura e faz qualquer execução
+posterior falhar se essas decisões mudarem. A primeira execução leu o teste e parou num erro de tipo ao montar a
+tabela de subgrupos (idade da mãe ausente em 2024, caso que a amostra de teste do código não tinha). O erro foi
+corrigido e a avaliação refeita com as mesmas decisões (commits `82b40fa` a `d986550`). Nessas correções mudou
+também a forma de apresentar subgrupos pequenos: em vez de suprimir um grupo grande junto com o pequeno, o
+pequeno é juntado ao maior grupo da variável. Nada disso muda o modelo, o limiar ou as métricas gerais.
+
 <!-- teste:resultado:inicio -->
+| modelo | PR-AUC [IC 95%] | Δ PR-AUC do `boosting` [IC 95%] | ROC-AUC [IC 95%] | Brier [IC 95%] |
+| --- | --- | --- | --- | --- |
+| baseline | 0,0737 [0,0721; 0,0752] | 0,0329 [0,0298; 0,0367] | 0,5000 [0,5000; 0,5000] | 0,0683 [0,0669; 0,0696] |
+| logistica | 0,1043 [0,1008; 0,1082] | 0,0023 [0,0006; 0,0044] | 0,6025 [0,5962; 0,6091] | 0,0677 [0,0663; 0,0690] |
+| arvore | 0,0979 [0,0947; 0,1014] | 0,0087 [0,0066; 0,0112] | 0,5889 [0,5824; 0,5954] | 0,0679 [0,0665; 0,0692] |
+| **boosting** (final) | 0,1066 [0,1030; 0,1110] | — | 0,6041 [0,5976; 0,6106] | 0,0676 [0,0663; 0,0689] |
+
+**No limiar c = 0,0619** (fixado na CV, com recall de 0,700 lá): recall de 0,679 [0,669; 0,690], precisão de 0,092 [0,090; 0,094] e 54,4% das gestantes sinalizadas. Matriz de confusão: 5.253 verdadeiros positivos, 2.479 falsos negativos, 51.782 falsos positivos e 45.403 verdadeiros negativos.
+
+Na prática, o recall no teste fica abaixo da meta de 0,70 (o IC inteiro fica abaixo dela); cada gestante corretamente sinalizada vem acompanhada de cerca de 9,9 sinalizadas sem baixo peso.
+
+Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões de `experiments/decisoes-e5.json`. Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
 <!-- teste:resultado:fim -->
 
 **Desempenho por subgrupo (RQ-ÉT-02):**
 
 <!-- teste:subgrupos:inicio -->
+| variável | grupo | registros | baixo peso | recall [IC 95%] | precisão [IC 95%] |
+| --- | --- | --- | --- | --- | --- |
+| raça/cor da mãe | branca | 19.922 | 7,6% | 0,693 [0,669; 0,715] | 0,094 [0,089; 0,100] |
+| raça/cor da mãe | preta | 7.704 | 8,3% | 0,824 [0,792; 0,852] | 0,090 [0,083; 0,097] |
+| raça/cor da mãe | agrupados: amarela, parda | 75.319 | 7,2% | 0,663 [0,650; 0,675] | 0,092 [0,089; 0,095] |
+| raça/cor da mãe | indígena | 1.154 | 6,2% | 0,625 [0,510; 0,728] | 0,078 [0,059; 0,103] |
+| raça/cor da mãe | ignorada | 818 | 6,6% | 0,333 [0,222; 0,466] | 0,083 [0,053; 0,128] |
+| faixa etária da mãe | < 20 anos | 14.080 | 9,1% | 0,871 [0,851; 0,888] | 0,101 [0,096; 0,107] |
+| faixa etária da mãe | agrupados: 20 a 34 anos, ignorada | 74.022 | 6,8% | 0,598 [0,585; 0,612] | 0,087 [0,084; 0,090] |
+| faixa etária da mãe | 35 anos ou mais | 16.815 | 8,6% | 0,791 [0,770; 0,811] | 0,100 [0,094; 0,105] |
+| mesorregião | Agreste Pernambucano | 29.149 | 7,0% | 0,668 [0,648; 0,688] | 0,094 [0,090; 0,099] |
+| mesorregião | Mata Pernambucana | 14.214 | 6,9% | 0,605 [0,574; 0,635] | 0,087 [0,081; 0,094] |
+| mesorregião | agrupados: Metropolitana de Recife, ignorada | 38.313 | 7,5% | 0,723 [0,706; 0,739] | 0,089 [0,085; 0,093] |
+| mesorregião | Sertão Pernambucano | 13.366 | 7,7% | 0,646 [0,616; 0,675] | 0,099 [0,092; 0,107] |
+| mesorregião | São Francisco Pernambucano | 9.875 | 8,2% | 0,686 [0,653; 0,717] | 0,096 [0,089; 0,104] |
+| município | Petrolina | 5.900 | 8,2% | 0,754 [0,713; 0,790] | 0,091 [0,083; 0,101] |
+| município | demais municípios | 99.017 | 7,3% | 0,674 [0,664; 0,685] | 0,092 [0,090; 0,095] |
+
+**Amplitude do recall por variável:** raça/cor da mãe: de 0,333 (ignorada) a 0,824 (preta), sem sobreposição dos IC; faixa etária da mãe: de 0,598 (agrupados: 20 a 34 anos, ignorada) a 0,871 (< 20 anos), sem sobreposição dos IC; mesorregião: de 0,605 (Mata Pernambucana) a 0,723 (agrupados: Metropolitana de Recife, ignorada), sem sobreposição dos IC; município: de 0,674 (demais municípios) a 0,754 (Petrolina), sem sobreposição dos IC.
+
+Modelo final no limiar c, no teste de 2024. IC 95% de Wilson. Grupos com menos de 10 registros, positivos, sinalizados, verdadeiros positivos, falsos negativos ou falsos positivos são juntados (“agrupados”), com o maior dos demais grupos se ainda faltar (o que menos muda a estimativa dele), para que nenhuma contagem publicada nem recuperável pela diferença com o total fique abaixo do mínimo.
 <!-- teste:subgrupos:fim -->
+
+**Leitura do teste.**
+
+- **O desempenho se manteve em 2024.** A PR-AUC do modelo final no teste fica dentro do IC da CV aninhada,
+  apesar de a prevalência ser maior em 2024 que no desenvolvimento: treinar com 2019–2023 e prever o ano
+  seguinte não degradou a ordenação dos casos.
+- **O limiar não se transferiu por inteiro.** Fixado na CV para recall de 0,70, ele dá em 2024 um recall com o
+  IC inteiro abaixo da meta. A causa provável é a diferença entre os modelos da CV (treinados em dois terços do
+  desenvolvimento) e o modelo final (treinado no desenvolvimento inteiro), somada à mudança de distribuição.
+  Ajustar o limiar agora, olhando 2024, usaria o teste para decidir; fica registrado como limitação, e a
+  alternativa para um uso real seria calibrar o limiar no ano mais recente antes de cada ano de uso.
+- **A diferença entre boosting e logística se repete no teste**, com IC acima de zero, mas segue pequena: as
+  duas curvas de precisão-recall quase se sobrepõem (figura 2). A logística continua uma alternativa
+  defensável quando a interpretabilidade pesar mais que esse ganho.
+- **O modelo separa pouco o risco.** Para chegar perto de 70% dos casos, ele sinaliza mais da metade das
+  gestantes, e cerca de 9 em cada 10 sinalizadas não terão baixo peso. Como apoio a uma consulta extra de baixo
+  custo, isso pode ser aceitável; como triagem para recursos escassos, não.
+
+**Risco de discriminação algorítmica (RQ-ÉT-02).** Com um limiar único, o recall muda bastante entre subgrupos:
+
+- **Idade da mãe:** é o sinal mais forte do modelo (a curva em U da EDA). As mães adolescentes e as de 35 anos
+  ou mais têm recall bem acima do geral; as de 20 a 34 anos, a maioria das gestantes, ficam bem abaixo, e é
+  nelas que está a maior parte dos casos não sinalizados.
+- **Raça/cor:** mães pretas têm recall acima do geral; pardas (publicadas junto com as poucas amarelas),
+  abaixo; os grupos pequenos (indígenas e raça/cor
+  ignorada) têm IC largos, e o de raça/cor ignorada fica muito abaixo. Uma regra que dependa só do modelo daria,
+  proporcionalmente, menos consulta extra às gestantes desses grupos que de fato terão bebês com baixo peso.
+- **Região:** a Mata Pernambucana tem o menor recall entre as mesorregiões; Petrolina fica acima dos demais
+  municípios.
+
+Por isso o modelo não deve ser o único critério de encaminhamento: a avaliação clínica de rotina do pré-natal
+continua valendo para todas, e o desempenho por subgrupo deve ser acompanhado em cada ano de uso. Limiares
+diferentes por grupo poderiam igualar o recall, mas a raça/cor como critério de atendimento exige discussão
+com a equipe de saúde e não foi adotada.
 
 ## 4. Decisões de dados
 
@@ -255,8 +330,14 @@ As figuras e os dados de cada uma estão em `reports/figures/figura-eda-*.png` e
   reduz esse risco na avaliação final, mas não o elimina.
 - **Registro retrospectivo.** As variáveis da captação foram registradas no parto. A qualidade do que se
   declara no parto pode ser diferente do que se registraria no início do pré-natal.
-- **Mudança de distribuição.** A prevalência sobe dentro do próprio desenvolvimento (figura 1 da EDA). Um
-  modelo ajustado nos anos anteriores pode subestimar o risco em 2024.
+- **Mudança de distribuição.** A prevalência sobe dentro do próprio desenvolvimento (figura 1 da EDA) e é
+  maior em 2024. No teste, a PR-AUC não caiu, mas o limiar fixado na CV perdeu recall; em uso real, o limiar
+  teria de ser revisto a cada ano com dados recentes.
+- **CV aleatória entre anos.** A CV aninhada mistura 2019–2023 no treino e na validação, o que pode deixá-la
+  otimista diante da mudança de distribuição (seção 2). No teste de 2024 a PR-AUC ficou dentro do IC da CV,
+  então esse otimismo, se existe, foi pequeno.
+- **Desempenho desigual por subgrupo.** Com limiar único, mães de 20 a 34 anos, pardas e de raça/cor ignorada
+  têm recall abaixo do geral (seção 3); o modelo não deve ser o único critério de encaminhamento.
 - **Códigos especiais de ocupação.** O significado de `999991` a `999994` não foi confirmado no dicionário
   oficial. Eles entram como categorias, mas não podem ser interpretados no artigo.
 
