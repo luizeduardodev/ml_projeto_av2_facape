@@ -126,24 +126,50 @@ def hiperparametros_finais(cfg: dict) -> dict[str, dict]:
     return finais
 
 
+def decidir_e_gravar(cfg: dict, execucao: pd.DataFrame, predicoes: dict[str, np.ndarray], y: np.ndarray) -> dict:
+    """Modelo final (regra de `teste_estatistico`), limiar c e ponto de operacao de cada modelo.
+
+    Usa as predicoes em float32, como ficam no cache: a decisao refeita a partir do cache
+    (`--de-cache`) e identica a tomada logo depois da CV."""
+    final, motivo = decidir(execucao, cfg)
+    alvo = cfg["validacao"]["recall_alvo"]
+    yv = np.tile(y, cfg["validacao"]["n_repeats"])  # predicoes fora do fold das repeticoes, juntas
+    pontos = {nome: {k: round(v, 6) for k, v in limiar_recall(yv, p.astype(np.float32).ravel(), alvo).items()}
+              for nome, p in predicoes.items()}
+    decisoes = {"modelo_final": final, "motivo": motivo, "hiperparametros": hiperparametros_finais(cfg)[final],
+                "recall_alvo": alvo, **{f"{k}_cv": v for k, v in pontos[final].items()},
+                "ponto_operacao_cv": pontos, "execucao_cv": execucao["timestamp"].iloc[0],
+                "commit": str(execucao["commit"].iloc[0])}
+    DECISOES_E5.write_text(json.dumps(decisoes, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    gerar_relatorios(cfg)
+    return decisoes
+
+
 def executar(cfg: dict, X: pd.DataFrame, y: pd.Series, mesorregioes: dict, seed: int, commit: str) -> dict:
     linhas, predicoes = avaliar(cfg, X, y, mesorregioes, seed, commit)
     execucao = pd.read_csv(io.StringIO(pd.DataFrame(linhas, columns=COLUNAS_RUNS).to_csv(index=False)),
                            dtype={"fold": str, "hiperparametros": str, "commit": str})
-    final, motivo = decidir(execucao, cfg)
-    # limiar: predicoes fora do fold do modelo final nas 5 repeticoes, juntas
-    yv = np.tile(y.to_numpy(), cfg["validacao"]["n_repeats"])
-    limiar = limiar_recall(yv, predicoes[final].ravel(), cfg["validacao"]["recall_alvo"])
-    decisoes = {"modelo_final": final, "motivo": motivo,
-                "hiperparametros": hiperparametros_finais(cfg)[final], "recall_alvo": cfg["validacao"]["recall_alvo"],
-                **{f"{k}_cv": round(v, 6) for k, v in limiar.items()},
-                "execucao_cv": execucao["timestamp"].iloc[0], "commit": commit}
+    decidir(execucao, cfg)  # falha aqui, antes de gravar, se a execucao estiver incompleta
     registrar_runs(RAIZ / cfg["saidas"]["runs"], linhas)
     np.savez_compressed(RAIZ / cfg["dados"]["processed"] / ARQUIVO_PREDICOES, y=y.to_numpy(),
                         **{nome: p.astype(np.float32) for nome, p in predicoes.items()})
-    DECISOES_E5.write_text(json.dumps(decisoes, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
-    gerar_relatorios(cfg)
-    return decisoes
+    return decidir_e_gravar(cfg, execucao, predicoes, y.to_numpy())
+
+
+def de_cache(cfg: dict) -> dict:
+    """Refaz decisoes e relatorios a partir do runs.csv e do cache de predicoes, sem refazer a CV."""
+    from src.evaluation.comparacao import execucao_aninhada_mais_recente
+
+    execucao = execucao_aninhada_mais_recente(cfg)
+    cache = np.load(RAIZ / cfg["dados"]["processed"] / ARQUIVO_PREDICOES)
+    predicoes = {nome: cache[nome] for nome in cfg["modelos"]}
+    for rotulo, _, teste in folds_externos(cfg, pd.Series(cache["y"]), int(execucao["seed"].iloc[0])):
+        r = int(rotulo[1:rotulo.index("f")]) - 1
+        for nome in cfg["modelos"]:  # o cache tem de ser o da execucao mais recente
+            gravado = execucao[(execucao["fold"] == rotulo) & (execucao["modelo"] == nome) & (execucao["metrica"] == "pr_auc")]
+            if abs(average_precision_score(cache["y"][teste], predicoes[nome][r, teste]) - gravado["valor_validacao"].iloc[0]) > 1e-4:
+                raise SystemExit(f"[avaliacao] cache de predições não é da execução mais recente ({nome}, {rotulo})")
+    return decidir_e_gravar(cfg, execucao, predicoes, cache["y"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -151,7 +177,14 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="CV aninhada e repetida no desenvolvimento (G01, E5).")
     parser.add_argument("--config", default="configs/base.yaml")
-    cfg = carregar_config(parser.parse_args(argv).config)
+    parser.add_argument("--de-cache", action="store_true",
+                        help="refaz decisões e relatórios a partir do runs.csv e de data/processed/predicoes-cv.npz")
+    args = parser.parse_args(argv)
+    cfg = carregar_config(args.config)
+    if args.de_cache:
+        decisoes = de_cache(cfg)
+        print(f"[avaliacao] decisões refeitas do cache: {decisoes['modelo_final']}, limiar {decisoes['limiar_cv']:.6f}")
+        return 0
     seed = int(os.environ.get("SEED", cfg["project"]["seed"]))
     desenvolvimento = ler_processado(cfg, ARQUIVO_DESENVOLVIMENTO)
     X = desenvolvimento.drop(columns=["ANO", cfg["dados"]["alvo"]])

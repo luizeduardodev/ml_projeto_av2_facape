@@ -1,0 +1,5 @@
+modelo,familia,escolhas_cv_interna,pr_auc_media,pr_auc_desvio,pr_auc_ic95_inf,pr_auc_ic95_sup,roc_auc_media,roc_auc_desvio,roc_auc_ic95_inf,roc_auc_ic95_sup,brier_media,brier_desvio,brier_ic95_inf,brier_ic95_sup,pr_auc_treino_media
+baseline,trivial,—,0.069615,2e-06,0.069611,0.069619,0.5,0.0,0.5,0.5,0.064769,2e-06,0.064766,0.064772,0.069615
+logistica,linear,C: 1.0 (6×); C: 10.0 (6×); C: 0.1 (3×),0.10333,0.001046,0.101642,0.105018,0.608017,0.002338,0.604242,0.611792,0.064102,2.7e-05,0.064058,0.064146,0.104147
+arvore,árvore de decisão,"max_depth: 16, min_samples_leaf: 500 (5×); max_depth: 12, min_samples_leaf: 500 (5×); max_depth: 16, min_samples_leaf: 1000 (4×); max_depth: 12, min_samples_leaf: 1000 (1×)",0.095239,0.001147,0.093387,0.097091,0.591819,0.002569,0.587672,0.595966,0.064352,4.6e-05,0.064278,0.064427,0.104635
+boosting,ensemble (gradient boosting),"learning_rate: 0.05, max_leaf_nodes: 7 (8×); learning_rate: 0.025, max_leaf_nodes: 15 (3×); learning_rate: 0.025, max_leaf_nodes: 7 (3×); learning_rate: 0.05, max_leaf_nodes: 15 (1×)",0.106327,0.001442,0.103999,0.108656,0.612385,0.002497,0.608353,0.616417,0.06403,3e-05,0.063982,0.064078,0.113428

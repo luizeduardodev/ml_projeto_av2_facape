@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from src.config import RAIZ, carregar_config  # noqa: E402
-from src.documentos import atualizar_varios, fmt_dec, fmt_pct, tabela_md  # noqa: E402
+from src.documentos import atualizar_varios, fmt_dec, fmt_int, fmt_pct, tabela_md  # noqa: E402
 from src.evaluation.eda import GRADE, TEXTO, TEXTO_2  # noqa: E402  (aplica o estilo das figuras)
 from src.evaluation.estatistica import diferenca_se_sustenta, friedman, ic_corrigido, modelo_final, pares  # noqa: E402
 from src.models.treino import DECISOES, ler_runs  # noqa: E402
@@ -119,7 +119,8 @@ def bloco_estatistica(execucao: pd.DataFrame, cfg: dict, decisoes: dict | None) 
     rejeita = f["p"] < alpha
     postos = "; ".join(f"`{k}` {fmt_dec(v, 2)}" for k, v in sorted(f["posto_medio"].items(), key=lambda kv: kv[1]))
     global_ = (f"**Teste global (Friedman).** H0: os {m.shape[1]} modelos têm a mesma distribuição de PR-AUC nos "
-               f"{f['n']} folds. χ²({f['gl']}) = {fmt_dec(f['estatistica'], 2)}, p = {fmt_p(f['p'])}: "
+               f"{f['n']} folds. χ²({f['gl']}) = {fmt_dec(f['estatistica'], 2)}, "
+               f"{'p < 0,0001' if f['p'] < 1e-4 else 'p = ' + fmt_p(f['p'])}: "
                f"{'rejeita-se' if rejeita else 'não se rejeita'} H0 (α = {fmt_dec(alpha, 2)}). Posto médio "
                f"(1 = melhor no fold): {postos}.")
     md = pd.DataFrame({
@@ -148,7 +149,39 @@ def bloco_estatistica(execucao: pd.DataFrame, cfg: dict, decisoes: dict | None) 
                       f"{cfg['validacao']['n_repeats']} repetições; nele, recall de {fmt_dec(decisoes['recall_cv'], 3)}, "
                       f"precisão de {fmt_dec(decisoes['precisao_cv'], 3)} e "
                       f"{fmt_pct(100 * decisoes['sinalizados_cv'])} das gestantes sinalizadas.")
+        partes.append(bloco_pratico(decisoes, m, cfg))
     return "\n\n".join(partes)
+
+
+def bloco_pratico(decisoes: dict, m: pd.DataFrame, cfg: dict) -> str:
+    """A diferenca importa na pratica? Cada modelo no seu limiar de recall >= meta (predicoes fora do fold)."""
+    pontos, final, alvo = decisoes["ponto_operacao_cv"], decisoes["modelo_final"], decisoes["recall_alvo"]
+    nomes = [n for n in cfg["modelos"] if n in pontos]
+    md = pd.DataFrame({
+        "modelo": nomes,
+        "limiar": [fmt_dec(pontos[n]["limiar"]) for n in nomes],
+        "recall": [fmt_dec(pontos[n]["recall"], 3) for n in nomes],
+        "precisão": [fmt_dec(pontos[n]["precisao"], 3) for n in nomes],
+        "sinalizadas": [fmt_pct(100 * pontos[n]["sinalizados"]) for n in nomes],
+        "sinalizadas por 1.000 gestantes": [fmt_int(round(1000 * pontos[n]["sinalizados"])) for n in nomes],
+    })
+    medias = m.drop(columns="baseline").mean().sort_values(ascending=False)
+    segundo = medias.index[1] if medias.index[0] == final else medias.index[0]
+    a, b = pontos[final], pontos[segundo]
+    poupadas = 1000 * (b["sinalizados"] - a["sinalizados"])
+    frase = (f"**A diferença importa na prática?** Para achar {fmt_pct(100 * alvo, 0)} dos casos de baixo peso, o "
+             f"modelo `{final}` sinaliza {fmt_pct(100 * a['sinalizados'])} das gestantes e o modelo `{segundo}`, "
+             f"{fmt_pct(100 * b['sinalizados'])}: {abs(poupadas):.0f} consultas extras "
+             f"{'a menos' if poupadas > 0 else 'a mais'} por 1.000 gestantes, com precisão de "
+             f"{fmt_dec(a['precisao'], 3)} contra {fmt_dec(b['precisao'], 3)} (prevalência de "
+             f"{fmt_dec(pontos['baseline']['precisao'], 3)}).")
+    if min(a["sinalizados"], b["sinalizados"]) > 0.5:
+        frase += (f" Os dois sinalizam mais da metade das gestantes para achar {fmt_pct(100 * alvo, 0)} dos casos: "
+                  f"com os atributos conhecidos na captação, nenhum modelo separa bem o risco, e a diferença entre "
+                  f"eles é pequena diante disso.")
+    rodape = (f"Cada modelo no maior limiar com recall ≥ {fmt_dec(alvo, 2)} nas predições fora do fold das "
+              f"{cfg['validacao']['n_repeats']} repetições (`ponto_operacao_cv` em `experiments/decisoes-e5.json`).")
+    return "\n\n".join([frase, tabela_md(md), rodape])
 
 
 def figura_comparacao(tabela: pd.DataFrame, execucao: pd.DataFrame, cfg: dict, final: str | None) -> tuple[plt.Figure, pd.DataFrame]:
@@ -204,7 +237,10 @@ def gerar_relatorios(cfg: dict) -> None:
     atualizar_varios({DECISOES: blocos, README: {"cv": blocos["cv"]}}, prefixo="avaliacao")
     tabelas, figuras = RAIZ / cfg["saidas"]["tabelas"], RAIZ / cfg["saidas"]["figuras"]
     tabela.round(6).to_csv(tabelas / "tabela-avaliacao-cv.csv", index=False)
-    pares(matriz(execucao, cfg), razao_teste_treino(cfg)).round(6).to_csv(tabelas / "tabela-avaliacao-pares.csv", index=False)
+    tabela_pares = pares(matriz(execucao, cfg), razao_teste_treino(cfg))
+    colunas_p = ["p", "p_holm", "p_t_corrigido"]  # p-valores pequenos perderiam a precisão com 6 casas
+    tabela_pares.round({c: 6 for c in tabela_pares.columns if c not in colunas_p}).to_csv(
+        tabelas / "tabela-avaliacao-pares.csv", index=False)
     fig, dados = figura_comparacao(tabela, execucao, cfg, decisoes["modelo_final"] if decisoes else None)
     fig.savefig(figuras / "figura-avaliacao-01-comparacao-cv.png", bbox_inches="tight", facecolor="white")
     plt.close(fig)

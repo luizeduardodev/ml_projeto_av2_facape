@@ -131,6 +131,14 @@ docker run --rm grupo-01-baixo-peso-sinasc-pe
 ### Validação cruzada aninhada no desenvolvimento (E5)
 
 <!-- avaliacao:cv:inicio -->
+| modelo | família | PR-AUC [IC 95%] | desvio entre folds | PR-AUC treino | ROC-AUC [IC 95%] | Brier [IC 95%] (menor é melhor) | escolhas da CV interna (folds) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline | trivial | 0,0696 [0,0696; 0,0696] | 0,0000 | 0,0696 | 0,5000 [0,5000; 0,5000] | 0,0648 [0,0648; 0,0648] | — |
+| logistica | linear | 0,1033 [0,1016; 0,1050] | 0,0010 | 0,1041 | 0,6080 [0,6042; 0,6118] | 0,0641 [0,0641; 0,0641] | C: 1.0 (6×); C: 10.0 (6×); C: 0.1 (3×) |
+| arvore | árvore de decisão | 0,0952 [0,0934; 0,0971] | 0,0011 | 0,1046 | 0,5918 [0,5877; 0,5960] | 0,0644 [0,0643; 0,0644] | max_depth: 16, min_samples_leaf: 500 (5×); max_depth: 12, min_samples_leaf: 500 (5×); max_depth: 16, min_samples_leaf: 1000 (4×); max_depth: 12, min_samples_leaf: 1000 (1×) |
+| boosting | ensemble (gradient boosting) | 0,1063 [0,1040; 0,1087] | 0,0014 | 0,1134 | 0,6124 [0,6084; 0,6164] | 0,0640 [0,0640; 0,0641] | learning_rate: 0.05, max_leaf_nodes: 7 (8×); learning_rate: 0.025, max_leaf_nodes: 15 (3×); learning_rate: 0.025, max_leaf_nodes: 7 (3×); learning_rate: 0.05, max_leaf_nodes: 15 (1×) |
+
+CV aninhada: 5 repetições × 3 folds externos estratificados (15 medidas por modelo, os mesmos folds para todos); em cada fold externo, a busca em grade (CV interna de 3 folds, grade `validacao.grades`) só usa o treino do fold, e o escolhido é medido no fold externo. IC 95% pelo t corrigido para CV repetida (Nadeau e Bengio), que considera a sobreposição dos treinos entre folds. Gerado por `python -m src.evaluation.validacao`; valores por fold em `experiments/runs.csv`.
 <!-- avaliacao:cv:fim -->
 
 Testes estatísticos, regra de escolha do modelo final e desempenho por subgrupo: seções 1 e 3 de

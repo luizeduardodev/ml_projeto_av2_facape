@@ -1,0 +1,46 @@
+{
+  "commit": "458ea8f",
+  "execucao_cv": "2026-12-01T01:34:03+00:00",
+  "hiperparametros": {
+    "early_stopping": true,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "max_iter": 1000,
+    "max_leaf_nodes": 15,
+    "n_iter_no_change": 20,
+    "validation_fraction": 0.1
+  },
+  "limiar_cv": 0.061858,
+  "modelo_final": "boosting",
+  "motivo": "`boosting` tem a maior PR-AUC média, e a diferença para cada modelo mais simples se sustenta",
+  "ponto_operacao_cv": {
+    "arvore": {
+      "limiar": 0.059659,
+      "precisao": 0.083073,
+      "recall": 0.700029,
+      "sinalizados": 0.586624
+    },
+    "baseline": {
+      "limiar": 0.069614,
+      "precisao": 0.069615,
+      "recall": 1.0,
+      "sinalizados": 1.0
+    },
+    "boosting": {
+      "limiar": 0.061858,
+      "precisao": 0.087179,
+      "recall": 0.700015,
+      "sinalizados": 0.558985
+    },
+    "logistica": {
+      "limiar": 0.061591,
+      "precisao": 0.086402,
+      "recall": 0.7,
+      "sinalizados": 0.563997
+    }
+  },
+  "precisao_cv": 0.087179,
+  "recall_alvo": 0.7,
+  "recall_cv": 0.700015,
+  "sinalizados_cv": 0.558985
+}
