@@ -155,6 +155,7 @@ def subgrupos(teste: pd.DataFrame, y: np.ndarray, sinal: np.ndarray, mesorregioe
         tabela["precisao_ic95_inf"], tabela["precisao_ic95_sup"] = (x / 100 for x in wilson(tabela["vp"], tabela["sinalizados"]))
     numericas = [c for c in tabela.columns if c not in ("variavel", "grupo", "suprimido")]
     tabela.loc[tabela["suprimido"], numericas] = np.nan
+    tabela[contagens_col] = tabela[contagens_col].astype("Int64")  # contagens inteiras mesmo com suprimidos
     return tabela
 
 
