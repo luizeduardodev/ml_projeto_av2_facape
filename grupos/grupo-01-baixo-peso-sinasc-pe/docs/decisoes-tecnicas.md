@@ -25,7 +25,10 @@ seria melhor; a E4 já tinha estendido cada grade até o escolhido ficar no inte
 
 **Hiperparâmetros do modelo final:** os da busca da E4, que usou a mesma CV de 3 folds no desenvolvimento inteiro
 e contém todos os candidatos da grade reduzida (`hiperparametros_finais` em `src/evaluation/validacao.py` refaz a
-escolha restrita à grade reduzida e confere).
+escolha restrita à grade reduzida e confere). Dentro da CV aninhada, a combinação escolhida varia de um fold
+externo para outro (última coluna da tabela abaixo), outro sinal da superfície quase plana: a CV aninhada mede
+o desempenho do procedimento de escolha, não de uma combinação fixa, e o procedimento aplicado ao
+desenvolvimento inteiro escolhe os hiperparâmetros acima.
 
 <!-- avaliacao:cv:inicio -->
 | modelo | família | PR-AUC [IC 95%] | desvio entre folds | PR-AUC treino | ROC-AUC [IC 95%] | Brier [IC 95%] (menor é melhor) | escolhas da CV interna (folds) |
