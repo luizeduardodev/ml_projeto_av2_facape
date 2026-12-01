@@ -98,8 +98,8 @@ Compara a busca, a CV aninhada e o teste refeitos com os versionados, dentro da 
 declarada em `configs/base.yaml` (`reproducao`), e grava `reports/tables/tabela-reproducao.csv`.
 Resultado da reprodução em Docker (Linux arm64) contra os resultados gerados no macOS:
 
-<!-- reproducao:comparacao:inicio -->
-<!-- reproducao:comparacao:fim -->
+<!-- reproducao:resumo:inicio -->
+<!-- reproducao:resumo:fim -->
 
 **Sem Docker (ambiente local):**
 
@@ -177,8 +177,21 @@ python -m src.evaluation.teste_final --config configs/base.yaml
 
 Na prática, o recall no teste fica abaixo da meta de 0,70 (o IC inteiro fica abaixo dela); cada gestante corretamente sinalizada vem acompanhada de cerca de 9,9 sinalizadas sem baixo peso.
 
-Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões de `experiments/decisoes-e5.json`. Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
+Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões registradas na abertura (`experiments/teste-2024.json`). Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
 <!-- teste:resultado:fim -->
+
+### O que o modelo usa e onde erra (E6)
+
+- **Mais usados** (importância por permutação no teste de 2024, figura 5): o histórico obstétrico, lido em
+  bloco, responde por quase metade do ganho sobre o baseline; depois vêm ocupação e residência, que funcionam
+  como marcadores socioeconômicos e de acesso, e então idade da mãe, mês de início do pré-natal e escolaridade.
+  Raça/cor quase não é usada diretamente.
+- **Três erros reais**, escolhidos por regra fixa: o falso positivo de maior risco é um perfil extremo (mãe de
+  45 a 49 anos, pré-natal tardio, Sertão) num grupo em que o baixo peso é de fato mais frequente; o falso negativo
+  de menor risco começou o pré-natal só no 9º mês, quando o modelo já não ajudaria a captá-la; o caso
+  limítrofe fica numa faixa em que o modelo não separa nada, o que reforça o uso como apoio e não como
+  critério único.
+- Tabelas, casos e leitura completa na seção 3 de [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 
 ### Validação cruzada aninhada no desenvolvimento (E5)
 
@@ -254,11 +267,13 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
   mãe, faixa etária da mãe, mesorregião de residência (IBGE) e Petrolina, na
   seção 3 de [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 - **Uso de IA generativa:** Claude Code (Anthropic) foi usado para pesquisar as
-  fontes de dados, escrever o código (`src/`), gerar as figuras da EDA e redigir
-  a proposta, o dicionário de dados, as decisões técnicas, o notebook e este
-  README. Os números citados são calculados pelos scripts a partir dos arquivos
-  originais do DATASUS; as tabelas do dicionário são reescritas pela auditoria a
-  cada execução, e o notebook é executado de ponta a ponta.
+  fontes de dados, escrever o código (`src/`, `Dockerfile`, `docker-compose.yml`),
+  gerar as figuras e redigir a proposta, o dicionário de dados, as decisões
+  técnicas, o notebook e este README. Os números citados são calculados pelos
+  scripts a partir dos arquivos originais do DATASUS e entram nos documentos como
+  blocos gerados; as frases escritas à mão com números foram conferidas por
+  checagens automáticas independentes (scipy e scikit-learn direto), e o pipeline
+  foi reproduzido em clone limpo e em Docker.
 
 ---
 
@@ -266,14 +281,32 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
 
 ```text
 grupo-01-baixo-peso-sinasc-pe/
-├── README.md               ← este arquivo
-├── configs/base.yaml       ← seed, caminhos, folds, hiperparâmetros
-├── data/raw/               ← NÃO versionado
-├── src/                    ← data, features, models, evaluation, pipeline
-├── notebooks/              ← EDA e experimentos
-├── experiments/runs.csv    ← log de execuções
-├── reports/                ← tabelas e figuras geradas
-├── article/                ← artigo IMRaD
-├── slides/                 ← apresentação
-└── docs/                   ← proposta, dicionário, decisões técnicas
+├── README.md                 ← este arquivo
+├── Dockerfile                ← Python 3.12.7 fixado por digest; CMD roda o pipeline
+├── docker-compose.yml        ← comando único com as saídas na pasta do projeto
+├── .dockerignore             ← fora da imagem: .venv, dados, caches
+├── Makefile                  ← setup, pipeline, docker-build, docker, validar
+├── requirements.txt          ← versões fixas (==)
+├── configs/
+│   ├── base.yaml             ← seed, dados, pré-processamento, grades, CV, testes, tolerâncias
+│   └── hashes-dados-brutos.csv ← SHA-256 dos .dbc do DATASUS
+├── data/raw/, data/processed/ ← NÃO versionados (baixados e gerados pelo pipeline)
+├── src/
+│   ├── pipeline.py           ← ponto de entrada (é o que o Docker roda)
+│   ├── data/                 ← download, leitura, esquema, população, auditoria
+│   ├── features/             ← atributos derivados e pré-processamento (Pipeline)
+│   ├── models/               ← famílias, busca em grade, triagem das descartadas
+│   ├── evaluation/           ← EDA, CV aninhada, estatística, comparação, teste final, interpretação
+│   └── reproducao.py         ← compara uma reprodução com os resultados versionados
+├── notebooks/01-eda-baixo-peso.ipynb ← EDA com leitura de cada figura
+├── experiments/
+│   ├── runs.csv              ← registro de execuções (só cresce)
+│   ├── decisoes-e5.json      ← modelo final, hiperparâmetros e limiar
+│   └── teste-2024.json       ← registro da abertura do teste (decisões congeladas)
+├── reports/
+│   ├── figures/              ← EDA (6) e avaliação (5)
+│   ├── tables/               ← tabelas geradas por script
+│   └── environment.json      ← versões, plataforma e commit da última execução
+├── article/, slides/         ← artigo e apresentação (E7)
+└── docs/                     ← proposta, dicionário de dados, decisões técnicas
 ```

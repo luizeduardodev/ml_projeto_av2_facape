@@ -119,7 +119,8 @@ teste_final:                       # 2024, aberto uma única vez (src/evaluation
   celula_minima: 10                # nenhuma contagem publicada por subgrupo abaixo de 10 (grupos pequenos são juntados)
 
 reproducao:                        # E6, RQ-REP-03: tolerância de uma reprodução noutra máquina (src/reproducao.py), declarada antes
-  metricas: 0.0005                 # PR-AUC, ROC-AUC e Brier (busca, CV aninhada e teste); a sonda Linux x macOS variou na 6ª casa
+  metricas: 0.0005                 # PR-AUC e ROC-AUC (busca, CV aninhada e teste); a sonda Linux x macOS variou na 6ª casa
+  brier: 0.00002                   # Brier no teste: menos da metade da menor meia-largura de IC do Brier na CV (0,00004)
   limiar: 0.0005                   # limiar c refeito (a sonda variou na 5ª casa); menor meia-largura de IC na CV: 0,0017 (logística)
   taxas: 0.005                     # recall, precisão e sinalizados no limiar, no teste
 

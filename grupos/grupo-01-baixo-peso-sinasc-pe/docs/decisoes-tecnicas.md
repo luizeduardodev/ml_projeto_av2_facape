@@ -212,7 +212,7 @@ pequeno é juntado ao maior grupo da variável. Nada disso muda o modelo, o limi
 
 Na prática, o recall no teste fica abaixo da meta de 0,70 (o IC inteiro fica abaixo dela); cada gestante corretamente sinalizada vem acompanhada de cerca de 9,9 sinalizadas sem baixo peso.
 
-Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões de `experiments/decisoes-e5.json`. Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
+Teste temporal: 104.917 nascidos vivos de 2024 (7,37% de baixo peso), aberto uma única vez em 2026-12-01T11:21:59+00:00 (commit `3cb1f34`), com as decisões registradas na abertura (`experiments/teste-2024.json`). Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% por bootstrap de 10.000 reamostragens dos registros de 2024; a diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.
 <!-- teste:resultado:fim -->
 
 **Desempenho por subgrupo (RQ-ÉT-02):**
@@ -260,9 +260,10 @@ Modelo final no limiar c, no teste de 2024. IC 95% de Wilson. Grupos com menos d
 
 **Risco de discriminação algorítmica (RQ-ÉT-02).** Com um limiar único, o recall muda bastante entre subgrupos:
 
-- **Idade da mãe:** é o sinal mais forte do modelo (a curva em U da EDA). As mães adolescentes e as de 35 anos
-  ou mais têm recall bem acima do geral; as de 20 a 34 anos, a maioria das gestantes, ficam bem abaixo, e é
-  nelas que está a maior parte dos casos não sinalizados.
+- **Idade da mãe:** o risco previsto acompanha a curva em U da EDA (a idade vem logo depois do histórico
+  obstétrico, da ocupação e da residência entre as colunas mais usadas pelo modelo; ver a interpretação, abaixo). As mães adolescentes e as de 35 anos ou mais têm recall bem acima do
+  geral; as de 20 a 34 anos, a maioria das gestantes, ficam bem abaixo, e é nelas que está a maior parte dos
+  casos não sinalizados.
 - **Raça/cor:** mães pretas têm recall acima do geral; pardas (publicadas junto com as poucas amarelas),
   abaixo; os grupos pequenos (indígenas e raça/cor
   ignorada) têm IC largos, e o de raça/cor ignorada fica muito abaixo. Uma regra que dependa só do modelo daria,
@@ -281,7 +282,82 @@ Feita depois de congeladas as decisões, com o mesmo modelo final e a mesma leit
 modelo, hiperparâmetros nem limiar. A regra de escolha dos três erros foi fixada no código antes de vê-los.
 
 <!-- teste:interpretacao:inicio -->
+| coluna de entrada | queda da PR-AUC (média ± desvio) | % do ganho sobre o baseline |
+| --- | --- | --- |
+| filhos vivos | 0,0184 ± 0,0010 | 56,0% |
+| histórico obstétrico (6 colunas em bloco) | 0,0155 ± 0,0009 | 47,0% |
+| ocupação da mãe (grupo da CBO) | 0,0117 ± 0,0011 | 35,5% |
+| residência (mesorregião e Petrolina) | 0,0105 ± 0,0006 | 31,9% |
+| idade da mãe | 0,0065 ± 0,0007 | 19,6% |
+| mês de início do pré-natal | 0,0051 ± 0,0007 | 15,5% |
+| escolaridade da mãe | 0,0041 ± 0,0007 | 12,4% |
+| gestações anteriores | 0,0032 ± 0,0003 | 9,8% |
+| situação conjugal | 0,0025 ± 0,0006 | 7,6% |
+| perdas fetais e abortos | 0,0012 ± 0,0003 | 3,8% |
+| cesáreas anteriores | 0,0008 ± 0,0002 | 2,4% |
+| raça/cor da mãe | 0,0006 ± 0,0002 | 1,8% |
+| partos vaginais anteriores | 0,0003 ± 0,0003 | 0,9% |
+| paridade | 0,0000 ± 0,0000 | -0,1% |
+
+Importância por permutação do `boosting` no teste de 2024 (PR-AUC sem permutar: 0,1066): cada coluna de entrada é embaralhada 10 vezes e mede-se a queda da PR-AUC. “% do ganho” divide a queda pelo ganho do modelo sobre o baseline (PR-AUC menos a prevalência). Colunas correlacionadas dividem a importância entre si; por isso o histórico obstétrico também aparece embaralhado em bloco. Mede o quanto o modelo **usa** cada coluna, não efeito causal. Gerado por `python -m src.evaluation.teste_final`.
+
+|  | falso positivo | falso negativo | limítrofe |
+| --- | --- | --- | --- |
+| baixo peso ao nascer | não | sim | não |
+| risco previsto (limiar c = 0,0619) | 0,3658 | 0,0250 | 0,0619 |
+| idade da mãe | 45 a 49 anos | 20 a 24 anos | 25 a 29 anos |
+| início do pré-natal | 5º mês | 9º mês | 2º mês |
+| gestações / partos vaginais / cesáreas anteriores | 3 / 3 / 0 | 1 / 0 / 1 | 0 / 0 / 0 |
+| filhos vivos / perdas anteriores | 3 / 0 | 1 / 0 | 0 / 0 |
+| paridade | multípara | multípara | nulípara |
+| escolaridade | médio | fundamental I | médio |
+| raça/cor | parda | parda | branca |
+| situação conjugal | união estável | solteira | casada |
+| ocupação (grande grupo) | código especial do SINASC | agropecuária | agropecuária |
+| mesorregião | Sertão Pernambucano | Agreste Pernambucano | Agreste Pernambucano |
+| baixo peso entre os 1.000 registros de risco mais próximo (risco médio previsto deles; faixa) | 17,0% (0,1753; 0,1480 a 0,3310) | 3,3% (0,0280; 0,0218 a 0,0304) | 7,5% (0,0618; 0,0616 a 0,0621) |
+| colunas que mais pesaram no risco (efeito no risco) | residência (mesorregião e Petrolina) (+0,1726); idade da mãe (+0,1372); mês de início do pré-natal (+0,1097) | mês de início do pré-natal (-0,0127); ocupação da mãe (grupo da CBO) (-0,0089); filhos vivos (-0,0082) | ocupação da mãe (grupo da CBO) (-0,0181); filhos vivos (+0,0138); gestações anteriores (-0,0113) |
+
+Casos escolhidos por regra fixa no teste de 2024: o falso positivo de maior risco previsto, o falso negativo de menor risco previsto e o registro com risco mais próximo de c (empates: o primeiro do arquivo). Perfil em faixas, sem município, data ou ocupação detalhada. A taxa entre os registros de 2024 de risco mais próximo (fora o próprio caso) diz se o risco previsto é coerente com o que aconteceu em casos parecidos para o modelo. Efeito no risco: risco do caso menos o risco médio quando a coluna recebe o valor de 500 registros sorteados do desenvolvimento (positivo = a coluna aumentou o risco do caso).
 <!-- teste:interpretacao:fim -->
+
+**Leitura da importância (plausibilidade).**
+
+- **O histórico obstétrico é o que o modelo mais usa.** Embaralhado em bloco, ele leva quase metade do ganho
+  do modelo sobre o baseline. É plausível: a primeira gestação e o histórico de partos e perdas estão entre os
+  determinantes de baixo peso descritos na literatura (Kramer, 1987). “Filhos vivos” sozinho aparece acima do
+  bloco inteiro, o que é um artefato conhecido da permutação com colunas dependentes: embaralhar só essa coluna
+  cria combinações impossíveis (nenhuma gestação anterior e três filhos vivos, por exemplo), e o modelo
+  extrapola nelas (Hooker, Mentch e Zhou, 2021). Por isso as colunas do histórico devem ser lidas pelo bloco. A
+  paridade não acrescenta nada porque é calculada a partir das contagens.
+- **Ocupação e residência vêm em seguida**, com mais de 30% do ganho cada. São marcadores socioeconômicos e de
+  acesso a serviços (grande grupo da CBO, mesorregião), não causas; e parte da ocupação são os códigos
+  especiais do SINASC, cujo significado não foi confirmado (seção 6).
+- **Idade da mãe, mês de início do pré-natal e escolaridade** completam as colunas com efeito claro, de acordo
+  com a EDA (curva em U da idade, figura 3; relação não monotônica do pré-natal, figura 4).
+- **Raça/cor quase não é usada diretamente.** Ela fica entre as colunas menos usadas, provavelmente porque a
+  informação que carrega já entra pelas colunas socioeconômicas. Isso não impede o recall desigual entre grupos
+  de raça/cor visto acima: o modelo pode tratar grupos de forma diferente sem usar a coluna.
+
+**Leitura dos três erros.**
+
+- **Falso positivo** (o maior risco previsto entre as gestantes sem baixo peso): mãe de 45 a 49 anos,
+  multípara, com pré-natal a partir do 5º mês, no Sertão, e ocupação com código especial. Residência, idade e
+  início tardio do pré-natal são as colunas que mais empurram o risco para cima. Nos registros de risco mais
+  próximo, o baixo peso foi bem mais frequente que no geral e quase igual ao risco médio previsto para eles: o
+  modelo acerta o grupo, e este caso é um dos que, mesmo num grupo de risco alto, não tiveram baixo peso. O
+  risco dele fica acima do de todos os vizinhos, num perfil que inclui uma ocupação que não sabemos interpretar:
+  é o tipo de previsão extrema que merece desconfiança.
+- **Falso negativo** (o menor risco previsto entre as gestantes com baixo peso): mãe de 20 a 24 anos, com uma
+  cesárea anterior e pré-natal iniciado só no 9º mês. Nos vizinhos, o baixo peso foi raro, perto do risco
+  previsto: o modelo está coerente com casos parecidos, e o desfecho aconteceu num perfil de risco baixo. O que
+  mais baixou o risco foi o início do pré-natal no 9º mês. Quem começa o pré-natal no 9º mês já chegou ao fim
+  da gestação, e o baixo peso ligado à prematuridade fica menos provável; é uma relação real nos dados, mas
+  mostra um limite da decisão: essa gestante não foi captada cedo, e o modelo não ajudaria a captá-la.
+- **Limítrofe** (o risco mais próximo de c): primeira gestação, mãe de 25 a 29 anos, pré-natal desde o 2º mês.
+  Nos vizinhos, a taxa de baixo peso fica perto da prevalência de 2024: nessa faixa, o modelo não tem
+  informação para separar quem terá baixo peso, e uma variação pequena no limiar muda a decisão. É mais um
+  motivo para o modelo priorizar a consulta extra, e não decidir sozinho quem a recebe.
 
 ## 4. Decisões de dados
 
@@ -380,12 +456,34 @@ e o limiar na 5ª.
 
 Duas consequências, adotadas antes da reprodução completa:
 
-- **Tolerância declarada** (RQ-REP-03), em `configs/base.yaml` (`reproducao`): 0,0005 em PR-AUC, ROC-AUC e
-  Brier e no limiar, 0,005 em recall, precisão e sinalizados no limiar. São dezenas de vezes a variação da
-  sonda e menos de um terço da menor meia-largura de IC dos modelos treinados na CV (0,0017, a logística); hiperparâmetros escolhidos e modelo
+- **Tolerância declarada** (RQ-REP-03), em `configs/base.yaml` (`reproducao`): 0,0005 em PR-AUC e ROC-AUC e
+  no limiar, 0,00002 no Brier, 0,005 em recall, precisão e sinalizados no limiar. São dezenas de vezes a
+  variação da sonda; na PR-AUC, menos de um terço da menor meia-largura de IC dos modelos treinados na CV
+  (0,0017, a logística), e no Brier, menos da metade da menor meia-largura (0,00004); hiperparâmetros escolhidos e modelo
   final têm de ser iguais. `python -m src.reproducao` faz a comparação e grava `reports/tables/tabela-reproducao.csv`.
 - **O teste usa sempre as decisões registradas.** Até a E5, uma execução cujas decisões refeitas diferissem das
   registradas parava; noutra plataforma o limiar refeito difere na 5ª casa, e o `docker run` pararia no fim.
   Agora o teste de 2024 é avaliado com o modelo, os hiperparâmetros e o limiar de `experiments/teste-2024.json`, e
   a diferença, se houver, é relatada no terminal e no rodapé da tabela do teste. A proteção fica mais forte, não
   mais fraca: nenhuma mudança de configuração altera o que é avaliado no teste.
+
+### Comparação da reprodução em Docker
+
+<!-- reproducao:comparacao:inicio -->
+<!-- reproducao:comparacao:fim -->
+
+## Referências citadas
+
+- BOUCKAERT, R. R.; FRANK, E. Evaluating the replicability of significance tests for comparing learning
+  algorithms. In: *Advances in Knowledge Discovery and Data Mining (PAKDD 2004)*. Berlim: Springer, 2004.
+  p. 3–12 (LNCS 3056).
+- HOOKER, G.; MENTCH, L.; ZHOU, S. Unrestricted permutation forces extrapolation: variable importance requires
+  at least one more model, or there is no free variable importance. *Statistics and Computing*, v. 31, art. 82,
+  2021.
+- KRAMER, M. S. Determinants of low birth weight: methodological assessment and meta-analysis. *Bulletin of
+  the World Health Organization*, v. 65, n. 5, p. 663–737, 1987.
+- MINISTÉRIO DA SAÚDE. *Manual de gestação de alto risco*. Brasília: Ministério da Saúde, 2022.
+- NADEAU, C.; BENGIO, Y. Inference for the generalization error. *Machine Learning*, v. 52, p. 239–281, 2003.
+- ROMANO, J. et al. Appropriate statistics for ordinal level data: should we really be using t-test and
+  Cohen's d for evaluating group differences on the NSSE and other surveys? In: *Annual Meeting of the Florida
+  Association of Institutional Research*, 2006.
