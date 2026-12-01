@@ -180,7 +180,7 @@ def bloco(imp: pd.DataFrame, casos: pd.DataFrame, final: str, cfg: dict) -> str:
               "ocupação (grande grupo)", "mesorregião"]
     md_casos = pd.DataFrame({"": ["baixo peso ao nascer", "risco previsto (limiar c = " + fmt_dec(casos['limiar'].iloc[0]) + ")",
                                   *campos, f"baixo peso entre os {fmt_int(casos['vizinhos'].iloc[0])} registros de "
-                                  "risco mais próximo (faixa de risco deles)",
+                                  "risco mais próximo (risco médio previsto deles; faixa)",
                                   "colunas que mais pesaram no risco (efeito no risco)"]})
     minimo_txt = f"suprimido (contagem < {cfg['teste_final']['celula_minima']})"
     for d in casos.to_dict("records"):
@@ -188,7 +188,7 @@ def bloco(imp: pd.DataFrame, casos: pd.DataFrame, final: str, cfg: dict) -> str:
             "sim" if d["baixo_peso"] else "não", fmt_dec(d["risco_previsto"]),
             *[d[c] for c in campos],
             (minimo_txt if pd.isna(d["vizinhos_taxa_baixo_peso"]) else fmt_pct(100 * d["vizinhos_taxa_baixo_peso"]))
-            + f" ({fmt_dec(d['vizinhos_risco_min'])} a {fmt_dec(d['vizinhos_risco_max'])})",
+            + f" ({fmt_dec(d['vizinhos_risco_medio'])}; {fmt_dec(d['vizinhos_risco_min'])} a {fmt_dec(d['vizinhos_risco_max'])})",
             "; ".join(_contrib_br(d[f"contribuicao_{k}"]) for k in (1, 2, 3)),
         ]
     rodape_casos = (f"Casos escolhidos por regra fixa no teste de 2024: o falso positivo de maior risco previsto, o "
