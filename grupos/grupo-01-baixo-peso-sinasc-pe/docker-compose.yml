@@ -1,15 +1,20 @@
-# Comando único alternativo: `docker compose run --rm pipeline`
+# Comando único com as saídas guardadas na pasta do projeto:
+#   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
+#   docker compose run --rm pipeline
+# (ou `make docker-build` e `make docker`, que fazem o mesmo)
 services:
   pipeline:
-    build: .
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-sem-git}
     image: grupo-01-baixo-peso-sinasc-pe:local
-    environment:
-      SEED: "42"
-      PYTHONHASHSEED: "42"
-      MPLBACKEND: "Agg"
     volumes:
-      # dados brutos ficam fora da imagem (não versionados)
-      - ./data/raw:/app/data/raw:ro
+      # brutos e conjuntos processados ficam no disco: baixados uma vez, reaproveitados depois
+      - ./data:/app/data
+      # saídas geradas: tabelas, figuras, environment.json, runs.csv, decisões e blocos dos documentos
       - ./reports:/app/reports
       - ./experiments:/app/experiments
+      - ./docs:/app/docs
+      - ./README.md:/app/README.md
     command: ["python", "-m", "src.pipeline", "--config", "configs/base.yaml"]

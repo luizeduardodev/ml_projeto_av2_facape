@@ -1,12 +1,15 @@
+# Fora da imagem: ambiente local, dados (baixados ou montados na execução) e lixo de máquina
 .git
 .gitignore
 .venv
-__pycache__
-*.pyc
-data/raw
-data/processed
-notebooks/.ipynb_checkpoints
-reports/figures
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+**/.ipynb_checkpoints
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
 article/*.aux
 article/*.log
 article/*.pdf

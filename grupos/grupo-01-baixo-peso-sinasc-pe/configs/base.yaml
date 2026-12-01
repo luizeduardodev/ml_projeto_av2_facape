@@ -117,3 +117,13 @@ teste_estatistico:                 # E5 (src/evaluation/estatistica.py); decidid
 teste_final:                       # 2024, aberto uma única vez (src/evaluation/teste_final.py)
   bootstrap: 10000                 # reamostragens para os IC 95% no teste
   celula_minima: 10                # nenhuma contagem publicada por subgrupo abaixo de 10 (grupos pequenos são juntados)
+
+reproducao:                        # E6, RQ-REP-03: tolerância de uma reprodução noutra máquina (src/reproducao.py), declarada antes
+  metricas: 0.0005                 # PR-AUC, ROC-AUC e Brier (busca, CV aninhada e teste); a sonda Linux x macOS variou na 6ª casa
+  limiar: 0.0005                   # limiar c refeito (a sonda variou na 5ª casa); menor meia-largura de IC na CV: 0,0017 (logística)
+  taxas: 0.005                     # recall, precisão e sinalizados no limiar, no teste
+
+interpretacao:                     # E6, RQ-INT-01 (src/evaluation/interpretacao.py), no teste de 2024, sem mudar decisão
+  repeticoes: 10                   # permutações por coluna na importância
+  doadores: 500                    # registros do desenvolvimento usados para medir o efeito de cada coluna nos 3 erros
+  vizinhos: 1000                   # registros de 2024 de risco mais próximo de cada erro (baixo peso observado entre eles)

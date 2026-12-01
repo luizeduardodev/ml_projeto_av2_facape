@@ -4,15 +4,16 @@
 SHELL := /bin/bash   # o alvo validar usa `read -d ''`
 PY ?= python3
 CONFIG ?= configs/base.yaml
-IMAGEM ?= grupo-01-baixo-peso-sinasc-pe:local
+# commit do codigo que vai para a imagem; +alteracoes se ha mudancas nao commitadas que afetam o resultado
+GIT_COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git status --porcelain -- src configs requirements.txt Dockerfile 2>/dev/null | grep -q . && echo +alteracoes)
 
 help:
 	@echo "make setup        - cria .venv e instala requirements"
 	@echo "make dados        - baixa DATASUS/IBGE para data/raw/ e confere SHA-256"
 	@echo "make auditoria    - recalcula as tabelas de docs/dicionario-de-dados.md"
 	@echo "make pipeline     - executa o pipeline completo (local)"
-	@echo "make docker-build - constroi a imagem"
-	@echo "make docker       - executa o pipeline em container"
+	@echo "make docker-build - constroi a imagem (registra o commit)"
+	@echo "make docker       - executa o pipeline em container, com as saidas na pasta do projeto"
 	@echo "make validar E=E2 - valida o que vai para o Git (igual à CI)"
 	@echo "make entrega E=E6 - valida exatamente a entrega informada"
 	@echo "make limpar       - remove artefatos locais"
@@ -31,10 +32,10 @@ pipeline:
 	$(PY) -m src.pipeline --config $(CONFIG)
 
 docker-build:
-	docker build -t $(IMAGEM) .
+	GIT_COMMIT=$(GIT_COMMIT) docker compose build
 
 docker:
-	docker run --rm -v "$(PWD)/data/raw:/app/data/raw:ro" $(IMAGEM)
+	docker compose run --rm pipeline
 
 # valida uma cópia só com o que vai para o Git (o mesmo que a CI vê);
 # o check_entrega.py varre o disco e acusaria .venv/, data/raw/ e caches ignorados

@@ -15,7 +15,7 @@
 | Métrica de seleção                 | PR-AUC (`average_precision`)                  |
 | Modelo final                       | regra fixada antes da CV: o mais simples (logística < árvore < boosting) cuja diferença para o de maior PR-AUC média não se sustenta (seção 3) |
 | Limiar de decisão c                | o maior limiar com recall ≥ 0,70 nas predições fora do fold do modelo final, nas 5 repetições |
-| Teste de 2024                      | aberto uma única vez, depois de fixados modelo final, hiperparâmetros e limiar; `experiments/teste-2024.json` registra a abertura e impede mudar as decisões depois |
+| Teste de 2024                      | aberto uma única vez, depois de fixados modelo final, hiperparâmetros e limiar; `experiments/teste-2024.json` registra a abertura, e toda execução posterior avalia o teste com as decisões registradas |
 
 **Por que a grade reduzida na CV aninhada:** a busca da E4 com as grades inteiras levou cerca de 40 min; refeita
 em cada um dos 15 folds externos, com treinos de dois terços do tamanho, seriam de 6 a 7 h numa máquina de 8 GB, e mais com a máquina ocupada (a própria CV aninhada com a grade reduzida
@@ -191,8 +191,10 @@ Cada modelo no maior limiar com recall ≥ 0,70 nas predições fora do fold das
 ### Teste temporal de 2024
 
 **Como o teste foi aberto.** Modelo final, hiperparâmetros e limiar foram congelados no commit `3cb1f34`, antes
-de qualquer leitura de `teste.pkl`; `experiments/teste-2024.json` registra a abertura e faz qualquer execução
-posterior falhar se essas decisões mudarem. A primeira execução leu o teste e parou num erro de tipo ao montar a
+de qualquer leitura de `teste.pkl`; `experiments/teste-2024.json` registra a abertura. Até a E5, uma execução
+posterior parava se as decisões refeitas fossem outras; na E6 isso mudou (seção 7, “Reprodução em outra plataforma”): toda execução avalia o teste com as decisões **registradas** e relata, no terminal e no rodapé da tabela,
+se a CV refeita decidiu diferente. Mudar a configuração depois de ver o teste continua sem mudar o que é avaliado.
+A primeira execução leu o teste e parou num erro de tipo ao montar a
 tabela de subgrupos (idade da mãe ausente em 2024, caso que a amostra de teste do código não tinha). O erro foi
 corrigido e a avaliação refeita com as mesmas decisões (commits `82b40fa` a `d986550`). Nessas correções mudou
 também a forma de apresentar subgrupos pequenos: em vez de suprimir um grupo grande junto com o pequeno, o
@@ -273,6 +275,14 @@ continua valendo para todas, e o desempenho por subgrupo deve ser acompanhado em
 diferentes por grupo poderiam igualar o recall, mas a raça/cor como critério de atendimento exige discussão
 com a equipe de saúde e não foi adotada.
 
+### Interpretação do modelo final (E6, RQ-INT-01)
+
+Feita depois de congeladas as decisões, com o mesmo modelo final e a mesma leitura do teste de 2024; não muda
+modelo, hiperparâmetros nem limiar. A regra de escolha dos três erros foi fixada no código antes de vê-los.
+
+<!-- teste:interpretacao:inicio -->
+<!-- teste:interpretacao:fim -->
+
 ## 4. Decisões de dados
 
 Decisões tomadas na E2. As evidências estão em `docs/dicionario-de-dados.md` e em `reports/tables/tabela-auditoria-*.csv`.
@@ -349,3 +359,33 @@ As figuras e os dados de cada uma estão em `reports/figures/figura-eda-*.png` e
 usar dados de pré-natal da atenção primária (e-SUS APS), registrados no momento da captação, o que
 exigiria acesso autorizado, porque não são abertos em nível individual; e testar o modelo em outros
 estados do Nordeste.
+
+## 7. Reprodutibilidade (E6)
+
+| Decisão | Alternativa rejeitada | Por quê |
+| --- | --- | --- |
+| Imagem `python:3.12.7-slim-bookworm` fixada por digest do índice multiplataforma | `python:3.11-slim` por tag | é a versão do Python em que os resultados foram gerados; o digest do índice fixa a mesma imagem em amd64 e arm64 |
+| Commit gravado na imagem pelo build (`GIT_COMMIT`), com `+alteracoes` se há mudança não commitada | copiar `.git` para a imagem | o `.git` fica na raiz do repositório da disciplina, fora do contexto de build da pasta do grupo |
+| `docker compose` monta `data/`, `reports/`, `experiments/`, `docs/` e `README.md` | só `docker run` sem volumes | sem volumes, as saídas somem com o container; os brutos baixados também ficam no disco e não são baixados de novo |
+| Brutos baixados do FTP do DATASUS dentro do container, conferidos por SHA-256 | brutos dentro da imagem | os dados não são redistribuídos (licença e tamanho, seção 4) |
+
+### Reprodução em outra plataforma
+
+Uma sonda feita antes da reprodução completa (boosting com os hiperparâmetros finais, treinado em 2019–2022 e
+prevendo 2023, no macOS e no Linux do container) mostrou que cada plataforma é determinística (o mesmo resultado
+com 1, 6 ou 8 threads), mas que as duas não coincidem bit a bit: o número de iterações do boosting é o mesmo, e as
+predições diferem a partir da 6ª ou 7ª casa na maioria dos registros, e mais em poucos registros, onde um empate
+entre divisões da árvore se resolve diferente. A logística coincide até a 11ª casa. A PR-AUC variou na 6ª casa
+e o limiar na 5ª.
+
+Duas consequências, adotadas antes da reprodução completa:
+
+- **Tolerância declarada** (RQ-REP-03), em `configs/base.yaml` (`reproducao`): 0,0005 em PR-AUC, ROC-AUC e
+  Brier e no limiar, 0,005 em recall, precisão e sinalizados no limiar. São dezenas de vezes a variação da
+  sonda e menos de um terço da menor meia-largura de IC dos modelos treinados na CV (0,0017, a logística); hiperparâmetros escolhidos e modelo
+  final têm de ser iguais. `python -m src.reproducao` faz a comparação e grava `reports/tables/tabela-reproducao.csv`.
+- **O teste usa sempre as decisões registradas.** Até a E5, uma execução cujas decisões refeitas diferissem das
+  registradas parava; noutra plataforma o limiar refeito difere na 5ª casa, e o `docker run` pararia no fim.
+  Agora o teste de 2024 é avaliado com o modelo, os hiperparâmetros e o limiar de `experiments/teste-2024.json`, e
+  a diferença, se houver, é relatada no terminal e no rodapé da tabela do teste. A proteção fica mais forte, não
+  mais fraca: nenhuma mudança de configuração altera o que é avaliado no teste.

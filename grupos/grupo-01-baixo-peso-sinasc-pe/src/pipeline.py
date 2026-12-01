@@ -60,18 +60,19 @@ CODIGO_RASTREADO = ("src", "configs", "requirements.txt")  # o que determina o r
 
 def versao_git() -> str:
     """Commit atual (curto), com o sufixo `+alteracoes` se o codigo ou a configuracao
-    tem mudancas nao commitadas: nesse caso o commit sozinho nao reproduz a execucao."""
+    tem mudancas nao commitadas: nesse caso o commit sozinho nao reproduz a execucao.
+    Sem Git (dentro da imagem Docker), usa GIT_COMMIT, gravado na imagem pelo build."""
 
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], capture_output=True, text=True, cwd=RAIZ, timeout=10).stdout.strip()
 
     try:
         commit = git("rev-parse", "--short", "HEAD")
-        if not commit:
-            return "sem-git"
-        return f"{commit}+alteracoes" if git("status", "--porcelain", "--", *CODIGO_RASTREADO) else commit
+        if commit:
+            return f"{commit}+alteracoes" if git("status", "--porcelain", "--", *CODIGO_RASTREADO) else commit
     except (OSError, subprocess.SubprocessError):
-        return "sem-git"
+        pass
+    return os.environ.get("GIT_COMMIT") or "sem-git"
 
 
 def registrar_ambiente(cfg: dict, seed: int, destino: Path) -> None:
@@ -93,6 +94,9 @@ def registrar_ambiente(cfg: dict, seed: int, destino: Path) -> None:
                 "commit": versao_git(),
                 "python": platform.python_version(),
                 "plataforma": platform.platform(),
+                "processador": platform.machine(),
+                "cpus": os.cpu_count(),
+                "docker": Path("/.dockerenv").exists(),
                 "seed": seed,
                 "grupo": cfg.get("project", {}).get("grupo"),
                 "pacotes": versoes,

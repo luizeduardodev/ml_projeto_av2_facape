@@ -1,7 +1,7 @@
 # G01 — Risco de baixo peso ao nascer em Pernambuco (ODS 3.2)
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2 · Pasta
-> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E5
+> `grupos/grupo-01-baixo-peso-sinasc-pe` · Entrega atual: E6
 
 ## Integrantes
 
@@ -71,6 +71,38 @@ Proposta completa: [`docs/proposta.md`](docs/proposta.md).
 
 ## 4. Como reproduzir
 
+**Comando único, em ambiente limpo (Docker):**
+
+```bash
+make docker-build && make docker
+# o mesmo sem make:
+#   GIT_COMMIT=$(git rev-parse --short HEAD) docker compose build
+#   docker compose run --rm pipeline
+```
+
+A imagem (`Dockerfile`, Python 3.12.7 fixado por digest) roda o pipeline inteiro: baixa os
+dados do DATASUS e confere o SHA-256, prepara, faz a EDA, a busca, a CV aninhada e o teste de
+2024 com as decisões registradas. O `docker-compose.yml` monta `data/`, `reports/`,
+`experiments/`, `docs/` e `README.md`, para que as saídas fiquem na pasta do projeto. Também
+funciona como pedem os requisitos, sem guardar as saídas:
+`docker build -t grupo-01 . && docker run --rm grupo-01`. Na reprodução em Docker
+documentada abaixo, a máquina virtual do Docker tinha 6 CPUs e 6 GB de memória.
+
+**Conferir uma reprodução** (num clone, depois de `make docker`; usa o Git do computador):
+
+```bash
+python -m src.reproducao --config configs/base.yaml
+```
+
+Compara a busca, a CV aninhada e o teste refeitos com os versionados, dentro da tolerância
+declarada em `configs/base.yaml` (`reproducao`), e grava `reports/tables/tabela-reproducao.csv`.
+Resultado da reprodução em Docker (Linux arm64) contra os resultados gerados no macOS:
+
+<!-- reproducao:comparacao:inicio -->
+<!-- reproducao:comparacao:fim -->
+
+**Sem Docker (ambiente local):**
+
 ```bash
 # 1. ambiente local
 python3 -m venv .venv && source .venv/bin/activate
@@ -96,15 +128,12 @@ python -m src.models.descartados --config configs/base.yaml
 
 # 3d. etapa avaliacao em partes: CV aninhada (1 h 40 min a 3 h 10 min), relatórios da CV a
 #     partir do runs.csv, decisões refeitas do cache de predições, e o teste
-#     de 2024 (~5 min; recusa-se a rodar se as decisões mudaram depois da abertura)
+#     de 2024 (~10 min; usa sempre as decisões registradas na abertura do teste)
 python -m src.evaluation.validacao --config configs/base.yaml
 python -m src.evaluation.comparacao --config configs/base.yaml
 python -m src.evaluation.validacao --config configs/base.yaml --de-cache
 python -m src.evaluation.teste_final --config configs/base.yaml
 
-# 4. ou via Docker (ambiente limpo; validado na E6)
-docker build -t grupo-01-baixo-peso-sinasc-pe .
-docker run --rm grupo-01-baixo-peso-sinasc-pe
 ```
 
 - **Se o FTP do DATASUS estiver fora do ar** (aconteceu durante a E4: a conexão

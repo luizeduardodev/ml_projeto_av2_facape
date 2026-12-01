@@ -3,15 +3,19 @@
 Unico modulo que le data/processed/teste.pkl. As decisoes vem congeladas de
 experiments/decisoes-e5.json (modelo final, hiperparametros e limiar c, fixados na CV
 aninhada do desenvolvimento). Antes de ler o teste, grava experiments/teste-2024.json com
-essas decisoes; numa nova execucao (reproducao, Docker), recusa-se a seguir se as decisoes
-forem outras: mudar o modelo ou o limiar depois de ver o teste invalidaria a avaliacao.
+essas decisoes. Depois disso, toda execucao (reproducao, Docker, outra plataforma) avalia o teste
+com as decisoes REGISTRADAS, nunca com as refeitas: mudar o modelo ou o limiar depois de ver o
+teste invalidaria a avaliacao. Se a CV refeita chegar a outras decisoes (noutra plataforma o
+boosting varia na 6a casa e o limiar com ele), isso e relatado no terminal e nos documentos.
 
   * cada familia e reajustada no desenvolvimento inteiro com os hiperparametros finais;
   * PR-AUC, ROC-AUC e Brier de cada modelo, com IC 95% por bootstrap (reamostragem dos
     registros de 2024, as mesmas reamostragens para todos os modelos: diferencas pareadas);
   * para o modelo final no limiar c: recall, precisao, sinalizados e matriz de confusao;
   * recall e precisao por subgrupo (raca/cor e faixa etaria da mae, mesorregiao, Petrolina),
-    com IC de Wilson; grupos com celula < `teste_final.celula_minima` sao juntados ("agrupados").
+    com IC de Wilson; grupos com celula < `teste_final.celula_minima` sao juntados ("agrupados");
+  * interpretacao do modelo final (E6, src/evaluation/interpretacao.py): importancia por
+    permutacao e tres erros reais.
 
 Uso: python -m src.evaluation.teste_final --config configs/base.yaml   (etapa `avaliacao`)
 """
@@ -33,6 +37,7 @@ from sklearn.metrics import precision_recall_curve  # noqa: E402
 from src.config import RAIZ, carregar_config  # noqa: E402
 from src.documentos import atualizar_varios, fmt_dec, fmt_int, fmt_pct, tabela_md  # noqa: E402
 from src.evaluation.comparacao import CORES, DECISOES_E5, README  # noqa: E402
+from src.evaluation import interpretacao  # noqa: E402
 from src.evaluation.eda import TEXTO, TEXTO_2, wilson  # noqa: E402
 from src.models.familias import montar_pipeline  # noqa: E402
 from src.models.treino import DECISOES  # noqa: E402
@@ -176,7 +181,7 @@ def _ic(v: float, a: float, b: float, casas: int = 4) -> str:
 
 
 def bloco_resultado(modelos: pd.DataFrame, ponto: dict, inf: dict, sup: dict, matriz: dict, decisoes: dict,
-                    registro: dict, prevalencia: float, n: int, cfg: dict) -> str:
+                    registro: dict, prevalencia: float, n: int, cfg: dict, divergencia: list[str]) -> str:
     final = decisoes["modelo_final"]
     md = pd.DataFrame({
         "modelo": [f"**{m}** (final)" if m == final else m for m in modelos["modelo"]],
@@ -201,10 +206,13 @@ def bloco_resultado(modelos: pd.DataFrame, ponto: dict, inf: dict, sup: dict, ma
                f"sinalizada vem acompanhada de cerca de {fmt_dec(matriz['fp'] / max(matriz['vp'], 1), 1)} "
                f"sinalizadas sem baixo peso.")
     rodape = (f"Teste temporal: {fmt_int(n)} nascidos vivos de 2024 ({fmt_pct(100 * prevalencia, 2)} de baixo peso), "
-              f"aberto uma única vez em {registro['aberto_em']} (commit `{registro['commit']}`), com as decisões de "
-              f"`experiments/decisoes-e5.json`. Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% "
+              f"aberto uma única vez em {registro['aberto_em']} (commit `{registro['commit']}`), com as decisões "
+              f"registradas na abertura (`experiments/teste-2024.json`). Modelos reajustados no desenvolvimento inteiro (2019–2023). IC 95% "
               f"por bootstrap de {fmt_int(cfg['teste_final']['bootstrap'])} reamostragens dos registros de 2024; a "
               f"diferença usa as mesmas reamostragens para os dois modelos. Gerado por `python -m src.evaluation.teste_final`.")
+    if divergencia:
+        rodape += (" **Nesta execução, a CV refeita decidiu diferente do registrado:** " + "; ".join(divergencia)
+                   + ". O teste acima usa as decisões registradas.")
     return "\n\n".join([tabela_md(md), limiar, leitura, rodape])
 
 
@@ -316,21 +324,19 @@ def congeladas(decisoes: dict) -> dict:
             "limiar": round(decisoes["limiar_cv"], 6)}
 
 
-def registro_existente(decisoes: dict) -> dict | None:
-    """O registro de abertura, se o teste ja foi aberto; falha se as decisoes mudaram desde entao."""
-    if not REGISTRO.is_file():
-        return None
-    registro = json.loads(REGISTRO.read_text(encoding="utf-8"))
-    if registro["decisoes"] != congeladas(decisoes):
-        raise SystemExit(f"[teste] o teste de 2024 já foi aberto em {registro['aberto_em']} com as decisões "
-                         f"{registro['decisoes']}; as atuais são {congeladas(decisoes)}. Mudar a decisão depois "
-                         f"de ver o teste invalida a avaliação.")
-    return registro
+def divergencias(registradas: dict, atuais: dict) -> list[str]:
+    """O que a execucao atual decidiu diferente do registrado na abertura (outra plataforma, outra config)."""
+    return [f"{chave} {atuais[chave]} (registrado: {registradas[chave]})"
+            for chave in ("modelo_final", "hiperparametros", "limiar") if atuais[chave] != registradas[chave]]
+
+
+def ler_registro() -> dict | None:
+    return json.loads(REGISTRO.read_text(encoding="utf-8")) if REGISTRO.is_file() else None
 
 
 def abrir_registro(decisoes: dict, commit: str) -> dict:
-    """Grava o registro de abertura do teste ANTES de le-lo (ou devolve o existente, ja conferido)."""
-    if (registro := registro_existente(decisoes)) is not None:
+    """Grava o registro de abertura do teste ANTES de le-lo; se ja existe, devolve-o sem mudar nada."""
+    if (registro := ler_registro()) is not None:
         return registro
     registro = {"aberto_em": datetime.now(timezone.utc).isoformat(timespec="seconds"), "commit": commit,
                 "decisoes": congeladas(decisoes)}
@@ -348,7 +354,13 @@ def executar(cfg: dict, mesorregioes: dict, seed: int, commit: str) -> dict:
     finais = hiperparametros_finais(cfg)
     if finais[decisoes["modelo_final"]] != decisoes["hiperparametros"]:
         raise SystemExit("[teste] hiperparâmetros de decisoes-e5.json diferentes dos derivados da busca")
-    registro_existente(decisoes)  # falha cedo, antes dos ajustes, se as decisões mudaram
+    # Depois da abertura, o teste usa SEMPRE as decisoes registradas: mudar config ou rodar noutra plataforma nao
+    # muda o que e avaliado; se a CV refeita decidir diferente, isso e relatado (terminal e documentos)
+    registradas = (ler_registro() or {}).get("decisoes") or congeladas(decisoes)
+    divergencia = divergencias(registradas, congeladas(decisoes))
+    for item in divergencia:
+        print(f"[teste] AVISO: a CV desta execução decidiu {item}; o teste usa o registrado")
+    final, limiar = registradas["modelo_final"], registradas["limiar"]
     alvo = cfg["dados"]["alvo"]
     dev = ler_processado(cfg, ARQUIVO_DESENVOLVIMENTO)
     Xd = dev.drop(columns=["ANO", alvo])
@@ -356,7 +368,8 @@ def executar(cfg: dict, mesorregioes: dict, seed: int, commit: str) -> dict:
     modelos = {}
     for nome in cfg["modelos"]:
         pipeline = montar_pipeline(nome, cfg, mesorregioes, seed)
-        pipeline.set_params(**{f"modelo__{k}": v for k, v in finais[nome].items()})
+        parametros = registradas["hiperparametros"] if nome == final else finais[nome]
+        pipeline.set_params(**{f"modelo__{k}": v for k, v in parametros.items()})
         modelos[nome] = pipeline.fit(Xd, dev[alvo])
         print(f"[teste] {nome} reajustado no desenvolvimento inteiro")
 
@@ -367,16 +380,22 @@ def executar(cfg: dict, mesorregioes: dict, seed: int, commit: str) -> dict:
     Xt, y = teste.drop(columns=["ANO", alvo]), teste[alvo].to_numpy().astype(float)
     conferir_vazamento(Xt, cfg)
     predicoes = {nome: m.predict_proba(Xt)[:, 1] for nome, m in modelos.items()}
-    final, limiar = decisoes["modelo_final"], decisoes["limiar_cv"]
+    decisoes = {**decisoes, "modelo_final": final, "limiar_cv": limiar}  # as registradas, nos textos
     ponto, inf, sup = avaliar(y, predicoes, final, limiar, cfg["teste_final"]["bootstrap"], seed)
     sinal = (predicoes[final] >= limiar).astype(float)
     matriz = {"vp": int((y * sinal).sum()), "fn": int((y * (1 - sinal)).sum()),
               "fp": int(((1 - y) * sinal).sum()), "vn": int(((1 - y) * (1 - sinal)).sum())}
     tabela = tabela_modelos(ponto, inf, sup, list(cfg["modelos"]), cfg)
     grupos = subgrupos(teste, y, sinal, mesorregioes, cfg)
+    icfg = cfg["interpretacao"]  # E6: importancia e tres erros, com o modelo e o teste ja carregados
+    importancia = interpretacao.importancia(modelos[final], Xt, y, icfg["repeticoes"], seed)
+    casos = interpretacao.analisar_casos(modelos[final], Xt, y, predicoes[final], limiar, Xd, icfg["doadores"],
+                                         icfg["vizinhos"], cfg["teste_final"]["celula_minima"], seed)
 
-    blocos = {"resultado": bloco_resultado(tabela, ponto, inf, sup, matriz, decisoes, registro, y.mean(), len(y), cfg),
-              "subgrupos": bloco_subgrupos(grupos, cfg)}
+    blocos = {"resultado": bloco_resultado(tabela, ponto, inf, sup, matriz, decisoes, registro, y.mean(), len(y), cfg,
+                                           divergencia),
+              "subgrupos": bloco_subgrupos(grupos, cfg),
+              "interpretacao": interpretacao.bloco(importancia, casos, final, cfg)}
     atualizar_varios({DECISOES: blocos, README: {"resultado": blocos["resultado"]}}, prefixo="teste")
     tabelas, figuras = RAIZ / cfg["saidas"]["tabelas"], RAIZ / cfg["saidas"]["figuras"]
     tabela.round(6).to_csv(tabelas / "tabela-teste-2024-modelos.csv", index=False)
@@ -394,6 +413,11 @@ def executar(cfg: dict, mesorregioes: dict, seed: int, commit: str) -> dict:
     fig = figura_subgrupos(grupos, final, ponto[f"{final}|recall"], decisoes["recall_alvo"])
     fig.savefig(figuras / "figura-avaliacao-04-subgrupos-teste.png", bbox_inches="tight", facecolor="white")
     plt.close(fig)
+    fig, _ = interpretacao.figura(importancia, final)
+    fig.savefig(figuras / "figura-avaliacao-05-importancia-teste.png", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    importancia.round(6).to_csv(tabelas / "tabela-interpretacao-importancia.csv", index=False)
+    casos.round(6).to_csv(tabelas / "tabela-interpretacao-erros.csv", index=False)
     print(f"[teste] {final}: PR-AUC {ponto[f'{final}|pr_auc']:.4f} [{inf[f'{final}|pr_auc']:.4f}; "
           f"{sup[f'{final}|pr_auc']:.4f}]; recall {ponto[f'{final}|recall']:.3f} no limiar {limiar:.4f}")
     return ponto
