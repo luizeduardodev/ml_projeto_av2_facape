@@ -62,14 +62,15 @@ def categorico(etapa: str, item: str, ref, rep) -> dict:
             "tolerancia": None, "dentro": bool(ref == rep)}
 
 
-def comparar_busca(ref: pd.DataFrame, rep: pd.DataFrame, tol: float) -> list[dict]:
+def comparar_busca(ref: pd.DataFrame, rep: pd.DataFrame, tol: float, ordem: list[str]) -> list[dict]:
     chave = ["modelo", "hiperparametros"]
     medias = [r[(r["fold"] == "media") & (r["metrica"] == "pr_auc")] for r in (ref, rep)]
     juntos = medias[0].merge(medias[1], on=chave, suffixes=("_ref", "_rep"), how="outer", indicator=True)
-    if (juntos["_merge"] != "both").any():
+    if (juntos["_merge"] != "both").any() or set(juntos["modelo"]) != set(ordem):
         raise SystemExit("[reproducao] a busca reproduzida tem candidatos diferentes da referência")
     linhas = []
-    for modelo, g in juntos.groupby("modelo", sort=False):
+    for modelo in ordem:  # mesma ordem da CV e do teste (configs/base.yaml)
+        g = juntos[juntos["modelo"] == modelo]
         dif = (g["valor_validacao_rep"] - g["valor_validacao_ref"]).abs()
         pior = g.loc[dif.idxmax()]
         linhas.append(numerico("busca (E4)", f"{modelo}: PR-AUC média do candidato que mais mudou ({len(g)} candidato{'s' if len(g) > 1 else ''})",
@@ -125,13 +126,19 @@ def comparar(cfg: dict, referencia: str) -> pd.DataFrame:
            for nome in ("tabela-teste-2024-modelos.csv", "tabela-teste-2024-limiar.csv")}
     dec = (json.loads(na_referencia(referencia, "experiments/decisoes-e5.json")),
            json.loads((RAIZ / "experiments" / "decisoes-e5.json").read_text(encoding="utf-8")))
-    linhas = (comparar_busca(ultima(runs_ref, busca), ultima(novas, busca), cfg["reproducao"]["metricas"])
+    linhas = (comparar_busca(ultima(runs_ref, busca), ultima(novas, busca), cfg["reproducao"]["metricas"], cfg["modelos"])
               + comparar_cv(ultima(runs_ref, aninhada), ultima(novas, aninhada), *dec, cfg)
               + comparar_teste(list(ler["tabela-teste-2024-modelos.csv"]), list(ler["tabela-teste-2024-limiar.csv"]), cfg))
     tabela = pd.DataFrame(linhas)
     ambiente = json.loads((RAIZ / cfg["saidas"]["ambiente"]).read_text(encoding="utf-8"))
-    tabela["execucao"] = ultima(novas, aninhada)["timestamp"].iloc[0]
-    tabela["commit"] = ultima(novas, aninhada)["commit"].iloc[0]
+    execucao, commit = ultima(novas, aninhada)[["timestamp", "commit"]].iloc[0]
+    # o environment.json tem de ser o da reprodução: gravado no início dela (antes da CV aninhada) e no mesmo commit;
+    # qualquer execução local posterior (outro passo do pipeline, um verificador) o regrava com outro ambiente
+    if pd.Timestamp(ambiente["gerado_em"]) > pd.Timestamp(execucao) or ambiente["commit"] != commit:
+        raise SystemExit(f"[reproducao] {cfg['saidas']['ambiente']} ({ambiente['gerado_em']}, commit {ambiente['commit']}) "
+                         f"não é o da reprodução ({execucao}, commit {commit}); foi regravado depois dela")
+    tabela["execucao"] = execucao
+    tabela["commit"] = commit
     tabela["ambiente"] = (f"Python {ambiente['python']}, {ambiente['plataforma']}, {ambiente.get('cpus', '?')} CPUs"
                           + (", Docker" if ambiente.get("docker") else ""))
     return tabela
