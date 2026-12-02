@@ -470,7 +470,57 @@ Duas consequências, adotadas antes da reprodução completa:
 ### Comparação da reprodução em Docker
 
 <!-- reproducao:comparacao:inicio -->
+**29 de 29 itens dentro da tolerância declarada** (reprodução executada em 2026-12-01T21:18:56+00:00, commit `1abe5fe`, Python 3.12.7, Linux-6.8.0-117-generic-aarch64-with-glibc2.36, 6 CPUs, Docker).
+
+| etapa | item | referência | reprodução | diferença | dentro da tolerância |
+| --- | --- | --- | --- | --- | --- |
+| busca (E4) | baseline: PR-AUC média do candidato que mais mudou (1 candidato) | 0,069615 | 0,069615 | 0,000000 | sim |
+| busca (E4) | baseline: hiperparâmetros escolhidos | — | iguais |  | sim |
+| busca (E4) | logistica: PR-AUC média do candidato que mais mudou (8 candidatos) | 0,103226 | 0,103226 | 0,000000 | sim |
+| busca (E4) | logistica: hiperparâmetros escolhidos | — | iguais |  | sim |
+| busca (E4) | arvore: PR-AUC média do candidato que mais mudou (16 candidatos) | 0,093505 | 0,093513 | 0,000008 | sim |
+| busca (E4) | arvore: hiperparâmetros escolhidos | — | iguais |  | sim |
+| busca (E4) | boosting: PR-AUC média do candidato que mais mudou (9 candidatos) | 0,106393 | 0,106659 | 0,000266 | sim |
+| busca (E4) | boosting: hiperparâmetros escolhidos | — | iguais |  | sim |
+| CV aninhada (E5) | baseline: PR-AUC média nos folds externos | 0,069615 | 0,069615 | 0,000000 | sim |
+| CV aninhada (E5) | baseline: maior diferença num fold (r1f1; informativo) | 0,069617 | 0,069617 | 0,000000 | — |
+| CV aninhada (E5) | logistica: PR-AUC média nos folds externos | 0,103330 | 0,103330 | 0,000000 | sim |
+| CV aninhada (E5) | logistica: maior diferença num fold (r1f1; informativo) | 0,103209 | 0,103209 | 0,000000 | — |
+| CV aninhada (E5) | arvore: PR-AUC média nos folds externos | 0,095239 | 0,095240 | 0,000001 | sim |
+| CV aninhada (E5) | arvore: maior diferença num fold (r4f2; informativo) | 0,092029 | 0,092037 | 0,000008 | — |
+| CV aninhada (E5) | boosting: PR-AUC média nos folds externos | 0,106327 | 0,106277 | -0,000050 | sim |
+| CV aninhada (E5) | boosting: maior diferença num fold (r2f2; informativo) | 0,104889 | 0,105368 | 0,000479 | — |
+| CV aninhada (E5) | modelo final | boosting | boosting |  | sim |
+| CV aninhada (E5) | limiar c | 0,061858 | 0,061912 | 0,000054 | sim |
+| teste de 2024 | baseline: PR-AUC | 0,073696 | 0,073696 | 0,000000 | sim |
+| teste de 2024 | baseline: ROC-AUC | 0,500000 | 0,500000 | 0,000000 | sim |
+| teste de 2024 | baseline: Brier | 0,068282 | 0,068282 | 0,000000 | sim |
+| teste de 2024 | logistica: PR-AUC | 0,104285 | 0,104285 | 0,000000 | sim |
+| teste de 2024 | logistica: ROC-AUC | 0,602510 | 0,602510 | 0,000000 | sim |
+| teste de 2024 | logistica: Brier | 0,067671 | 0,067671 | 0,000000 | sim |
+| teste de 2024 | arvore: PR-AUC | 0,097910 | 0,097889 | -0,000021 | sim |
+| teste de 2024 | arvore: ROC-AUC | 0,588900 | 0,588868 | -0,000032 | sim |
+| teste de 2024 | arvore: Brier | 0,067876 | 0,067876 | 0,000000 | sim |
+| teste de 2024 | boosting: PR-AUC | 0,106620 | 0,106465 | -0,000155 | sim |
+| teste de 2024 | boosting: ROC-AUC | 0,604051 | 0,604068 | 0,000017 | sim |
+| teste de 2024 | boosting: Brier | 0,067620 | 0,067622 | 0,000002 | sim |
+| teste de 2024 | modelo final no limiar: recall | 0,679384 | 0,682230 | 0,002846 | sim |
+| teste de 2024 | modelo final no limiar: precisão | 0,092101 | 0,092191 | 0,000090 | sim |
+| teste de 2024 | modelo final no limiar: sinalizados | 0,543620 | 0,545364 | 0,001744 | sim |
+
+Referência: os resultados versionados, gerados no macOS. Tolerâncias declaradas em `configs/base.yaml` (`reproducao`) antes da reprodução: 0,0005 em PR-AUC e ROC-AUC; 0,00002 no Brier; 0,0005 no limiar; 0,005 em recall, precisão e sinalizados. Escolhas (hiperparâmetros, modelo final) têm de ser iguais. Gerado por `python -m src.reproducao`.
 <!-- reproducao:comparacao:fim -->
+
+**Leitura da comparação.** Todas as escolhas se repetiram: os mesmos hiperparâmetros nas quatro famílias e o
+mesmo modelo final (`boosting`). O baseline e a logística saíram iguais nas seis casas gravadas, em todas as
+etapas. A árvore também não coincide bit a bit, o que a sonda não tinha medido, mas a maior diferença dela é de
+0,000032 (ROC-AUC no teste). As maiores diferenças são do boosting, como a sonda indicava. O limiar refeito pela
+CV do container ficou em 0,061912 contra 0,061858 registrado, e o teste usou o registrado (a divergência aparece
+no terminal e no rodapé da tabela do teste da reprodução). Os itens mais perto do limite foram o recall no limiar
+(diferença de 0,002846, 57% da tolerância) e o candidato do boosting que mais mudou na busca (0,000266, 53%). O
+teste de 2024 refeito dentro do container, com as decisões registradas e por um script à parte, bate com as tabelas
+da reprodução. O ambiente da reprodução (versões dos pacotes, iguais às do macOS) está em
+`reports/environment-docker.json`.
 
 ## Referências citadas
 

@@ -99,6 +99,16 @@ declarada em `configs/base.yaml` (`reproducao`), e grava `reports/tables/tabela-
 Resultado da reprodução em Docker (Linux arm64) contra os resultados gerados no macOS:
 
 <!-- reproducao:resumo:inicio -->
+**29 de 29 itens dentro da tolerância declarada** (reprodução executada em 2026-12-01T21:18:56+00:00, commit `1abe5fe`, Python 3.12.7, Linux-6.8.0-117-generic-aarch64-with-glibc2.36, 6 CPUs, Docker).
+
+| modelo final (`boosting`) | versionado (macOS) | reprodução | diferença |
+| --- | --- | --- | --- |
+| PR-AUC média na CV aninhada | 0,106327 | 0,106277 | -0,000050 |
+| limiar c | 0,061858 | 0,061912 | 0,000054 |
+| PR-AUC no teste de 2024 | 0,106620 | 0,106465 | -0,000155 |
+| recall no teste de 2024 | 0,679384 | 0,682230 | 0,002846 |
+
+Comparação completa (busca, CV aninhada e teste, item a item) na seção 7 de [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
 <!-- reproducao:resumo:fim -->
 
 **Sem Docker (ambiente local):**
@@ -128,7 +138,8 @@ python -m src.models.descartados --config configs/base.yaml
 
 # 3d. etapa avaliacao em partes: CV aninhada (1 h 40 min a 3 h 10 min), relatórios da CV a
 #     partir do runs.csv, decisões refeitas do cache de predições, e o teste
-#     de 2024 (~10 min; usa sempre as decisões registradas na abertura do teste)
+#     de 2024 com a interpretação (9 a 18 min; usa sempre as decisões
+#     registradas na abertura do teste)
 python -m src.evaluation.validacao --config configs/base.yaml
 python -m src.evaluation.comparacao --config configs/base.yaml
 python -m src.evaluation.validacao --config configs/base.yaml --de-cache
@@ -149,17 +160,23 @@ python -m src.evaluation.teste_final --config configs/base.yaml
 - **EDA:** as figuras saem em `reports/figures/figura-eda-*.png`, com a leitura
   e a decisão de cada uma em
   [`notebooks/01-eda-baixo-peso.ipynb`](notebooks/01-eda-baixo-peso.ipynb).
-- **Tempo estimado de execução:** de 2 h 30 min a 4 h 15 min na primeira vez,
+- **Tempo estimado de execução:** de 2 h 35 min a 4 h 30 min na primeira vez,
   em uma máquina de 8 núcleos e 8 GB de RAM (o tempo maior foi medido na
   reprodução em clone limpo, com a máquina dividida com outros programas): de 5
   a 11 min de download, leitura dos 10 arquivos `.dbc` e EDA (varia com a
   velocidade do FTP do DATASUS), de 40 a 50 min da busca de hiperparâmetros
   (etapa `modelos`: 34 candidatos × 3 folds, mais o reajuste do escolhido de
   cada família, 106 ajustes em sequência), de 1 h 40 min a 3 h 10 min da CV
-  aninhada e cerca de 5 min do teste de 2024 (etapa `avaliacao`). Nas execuções
-  seguintes, a leitura usa o cache em `data/processed/`.
+  aninhada e de 9 a 18 min do teste de 2024 com a interpretação (etapa
+  `avaliacao`). Nas execuções seguintes, a leitura usa o cache em `data/processed/`.
+  **Em Docker** (máquina virtual com 6 CPUs e 6 GB), a reprodução completa levou
+  cerca de 4 h 30 min de execução (5 h 53 min de relógio, com cerca de 80 min do
+  computador em repouso, o que pausa a máquina virtual). No macOS,
+  `caffeinate -ims make docker` impede o repouso (com a tampa aberta e na tomada).
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
-  Git), `reports/tables/`, `reports/figures/`, `reports/environment.json`
+  Git), `reports/tables/`, `reports/figures/`, `reports/environment.json` (ambiente
+  da última execução); da reprodução em Docker, `reports/tables/tabela-reproducao.csv`
+  e `reports/environment-docker.json`
 
 ## 5. Resultados principais (PR-AUC)
 
@@ -306,7 +323,8 @@ grupo-01-baixo-peso-sinasc-pe/
 ├── reports/
 │   ├── figures/              ← EDA (6) e avaliação (5)
 │   ├── tables/               ← tabelas geradas por script
-│   └── environment.json      ← versões, plataforma e commit da última execução
+│   ├── environment.json      ← versões, plataforma e commit da última execução
+│   └── environment-docker.json ← o mesmo, da reprodução em Docker (Linux arm64)
 ├── article/, slides/         ← artigo e apresentação (E7)
 └── docs/                     ← proposta, dicionário de dados, decisões técnicas
 ```

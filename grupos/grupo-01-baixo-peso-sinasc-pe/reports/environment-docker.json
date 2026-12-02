@@ -1,0 +1,26 @@
+{
+  "gerado_em": "2026-12-01T19:59:44+00:00",
+  "commit": "1abe5fe",
+  "python": "3.12.7",
+  "plataforma": "Linux-6.8.0-117-generic-aarch64-with-glibc2.36",
+  "processador": "aarch64",
+  "cpus": 6,
+  "docker": true,
+  "seed": 42,
+  "grupo": "G01",
+  "pacotes": {
+    "dbfread": "2.0.7",
+    "ipykernel": "6.29.5",
+    "joblib": "1.4.2",
+    "matplotlib": "3.9.2",
+    "nbclient": "0.10.0",
+    "nbformat": "5.10.4",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "pyreaddbc": "2.0.4",
+    "pyyaml": "6.0.2",
+    "scikit-learn": "1.5.2",
+    "scipy": "1.14.1",
+    "seaborn": "0.13.2"
+  }
+}
