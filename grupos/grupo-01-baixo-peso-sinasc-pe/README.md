@@ -145,6 +145,12 @@ python -m src.evaluation.comparacao --config configs/base.yaml
 python -m src.evaluation.validacao --config configs/base.yaml --de-cache
 python -m src.evaluation.teste_final --config configs/base.yaml
 
+# 4. artigo e slides (E7): números, tabelas e figuras em reports/latex/ (também gerados no
+#    fim da etapa avaliacao, sem treinar nada) e compilação com o Tectonic
+#    (brew install tectonic; na primeira vez ele baixa os pacotes LaTeX)
+make artigo     # article/artigo.pdf
+make slides     # slides/apresentacao.pdf
+
 ```
 
 - **Se o FTP do DATASUS estiver fora do ar** (aconteceu durante a E4: a conexão
@@ -175,8 +181,9 @@ python -m src.evaluation.teste_final --config configs/base.yaml
   `caffeinate -ims make docker` impede o repouso (com a tampa aberta e na tomada).
 - **Saídas:** `data/processed/` (conjuntos de desenvolvimento e teste, fora do
   Git), `reports/tables/`, `reports/figures/`, `reports/environment.json` (ambiente
-  da última execução); da reprodução em Docker, `reports/tables/tabela-reproducao.csv`
-  e `reports/environment-docker.json`
+  da última execução), `reports/latex/` (números, tabelas e figuras do artigo e dos
+  slides); da reprodução em Docker, `reports/tables/tabela-reproducao.csv` e
+  `reports/environment-docker.json`
 
 ## 5. Resultados principais (PR-AUC)
 
@@ -286,11 +293,13 @@ Busca em grade com CV estratificada de 3 folds no desenvolvimento (mesmos folds 
 - **Uso de IA generativa:** Claude Code (Anthropic) foi usado para pesquisar as
   fontes de dados, escrever o código (`src/`, `Dockerfile`, `docker-compose.yml`),
   gerar as figuras e redigir a proposta, o dicionário de dados, as decisões
-  técnicas, o notebook e este README. Os números citados são calculados pelos
+  técnicas, o notebook, este README, o artigo e os slides. Os números citados são calculados pelos
   scripts a partir dos arquivos originais do DATASUS e entram nos documentos como
   blocos gerados; as frases escritas à mão com números foram conferidas por
   checagens automáticas independentes (scipy e scikit-learn direto), e o pipeline
-  foi reproduzido em clone limpo e em Docker.
+  foi reproduzido em clone limpo e em Docker. No artigo e nos slides, cada número
+  sobre os dados ou os resultados vem de `reports/latex/numeros.tex`, gerado por
+  script; as referências foram conferidas na fonte.
 
 ---
 
@@ -302,7 +311,7 @@ grupo-01-baixo-peso-sinasc-pe/
 ├── Dockerfile                ← Python 3.12.7 fixado por digest; CMD roda o pipeline
 ├── docker-compose.yml        ← comando único com as saídas na pasta do projeto
 ├── .dockerignore             ← fora da imagem: .venv, dados, caches
-├── Makefile                  ← setup, pipeline, docker-build, docker, validar
+├── Makefile                  ← setup, pipeline, docker-build, docker, artigo, slides, validar
 ├── requirements.txt          ← versões fixas (==)
 ├── configs/
 │   ├── base.yaml             ← seed, dados, pré-processamento, grades, CV, testes, tolerâncias
@@ -314,7 +323,8 @@ grupo-01-baixo-peso-sinasc-pe/
 │   ├── features/             ← atributos derivados e pré-processamento (Pipeline)
 │   ├── models/               ← famílias, busca em grade, triagem das descartadas
 │   ├── evaluation/           ← EDA, CV aninhada, estatística, comparação, teste final, interpretação
-│   └── reproducao.py         ← compara uma reprodução com os resultados versionados
+│   ├── reproducao.py         ← compara uma reprodução com os resultados versionados
+│   └── artigo.py             ← números, tabelas e figuras do artigo e dos slides (reports/latex/)
 ├── notebooks/01-eda-baixo-peso.ipynb ← EDA com leitura de cada figura
 ├── experiments/
 │   ├── runs.csv              ← registro de execuções (só cresce)
@@ -323,8 +333,10 @@ grupo-01-baixo-peso-sinasc-pe/
 ├── reports/
 │   ├── figures/              ← EDA (6) e avaliação (5)
 │   ├── tables/               ← tabelas geradas por script
+│   ├── latex/                ← números (numeros.tex), tabelas e figuras do artigo e dos slides
 │   ├── environment.json      ← versões, plataforma e commit da última execução
 │   └── environment-docker.json ← o mesmo, da reprodução em Docker (Linux arm64)
-├── article/, slides/         ← artigo e apresentação (E7)
+├── article/                  ← artigo.tex (modelo da SBC), referencias.bib, artigo.pdf (E7)
+├── slides/                   ← apresentacao.tex (Beamer) e apresentacao.pdf, 11 slides (E7)
 └── docs/                     ← proposta, dicionário de dados, decisões técnicas
 ```
