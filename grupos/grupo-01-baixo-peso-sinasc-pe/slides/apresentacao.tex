@@ -1,0 +1,208 @@
+% ============================================================================
+% Slides do Projeto AV2 (G01, E7/E8): roteiro ODS/decisão -> dados -> método -> resultados com IC ->
+% interpretação -> limitações -> demo do docker run -> o que faria diferente.
+% Compilar:  make slides   (gera os números e compila com Tectonic)
+% Regra: todo número sobre os dados ou os resultados vem de ../reports/latex/numeros.tex; tabelas e figuras
+% vêm de ../reports/, gerados pelo pipeline e por `python -m src.artigo`.
+% ============================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern,booktabs,array,graphicx}
+\graphicspath{{../reports/figures/}{../reports/latex/}}
+\input{../reports/latex/numeros}
+
+\usetheme{default}
+\definecolor{destaque}{HTML}{00806A}
+\setbeamercolor{structure}{fg=destaque}
+\setbeamercolor{frametitle}{fg=destaque}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\color{gray}\insertframenumber/\inserttotalframenumber\hspace{1em}\vspace{0.6em}}
+\setbeamertemplate{itemize items}[circle]
+
+\newcommand{\cod}[1]{\texttt{#1}}
+
+\title{Triagem do risco de baixo peso ao nascer\\na captação da gestante}
+\subtitle{Modelos com dados do SINASC em Pernambuco (ODS~\odsNum, meta~\odsMeta)}
+\author{Luiz Eduardo}
+\institute{FACAPE --- Aprendizado de Máquina, 2026.2}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------- 1. ODS e decisão
+\begin{frame}{O problema e a decisão}
+\begin{itemize}
+\item Baixo peso ao nascer (menos de \limiarPeso~g) é determinante da mortalidade neonatal: meta~\odsMeta{} do ODS~\odsNum.
+\item Em \anoUltimo: \prevPEUltimo{} dos nascidos vivos de Pernambuco; \prevPetrolinaUltimo{} em Petrolina, acima do estado
+  em todos os anos de \anosAuditoria.
+\item \textbf{Decisão apoiada:} se o risco previsto for $\geq c$, a equipe da ESF faz consulta extra e avaliação
+  nutricional em até sete dias.
+\item O falso negativo custa mais que o falso positivo (uma consulta a mais): $c$ é escolhido para recall
+  $\geq$ \recallAlvo.
+\item \textbf{Pergunta:} o que se sabe na captação identifica o baixo peso melhor que o preditor trivial?
+  Hipótese: PR-AUC com IC~95\% inteiramente acima da prevalência (\prevDev).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 2. dados
+\begin{frame}{Dados: SINASC, só o que se sabe na captação}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item Declarações de nascido vivo de Pernambuco (DATASUS), conferidas por SHA-256.
+\item Desenvolvimento: \anosDev, \nDev{} gestações únicas com pré-natal registrado (\prevDev{} de baixo peso).
+\item Teste temporal: \anoTeste, \nTeste{} registros (\prevTeste), aberto uma única vez.
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item \nColunas{} colunas: idade, escolaridade, raça/cor, situação conjugal e ocupação da mãe; residência; mês de
+  início do pré-natal; histórico obstétrico.
+\item Fora: semanas de gestação, Apgar, tipo de parto, sexo do bebê, número de consultas (só no parto ou depois).
+\item Sem datas nem estabelecimento; nenhuma contagem abaixo de \celulaMinima{} publicada.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 3. método
+\begin{frame}{Método}
+\begin{itemize}
+\item \cod{Pipeline} do scikit-learn ajustado só no treino de cada fold (\nAtributos{} atributos).
+\item \nModelos{} modelos: preditor trivial, regressão logística, árvore de decisão e \textit{gradient boosting}.
+\item CV aninhada: \nRepeticoes{} repetições $\times$ \nFoldsExt{} folds externos (\nMedidas{} medidas pareadas), busca em
+  grade refeita em cada fold.
+\item Métrica: PR-AUC (\prevDev{} de positivos). IC~95\% com o $t$ corrigido de Nadeau e Bengio.
+\item Friedman e, para os \nPares{} pares, Wilcoxon com correção de Holm e $\delta$ de Cliff.
+\item Regra fixada antes: o modelo mais simples cuja diferença para o melhor não se sustenta; limiar $c$ com
+  recall $\geq$ \recallAlvo{} nas predições fora do fold.
+\item Decisões registradas em \dataAbertura, antes de abrir o teste de \anoTeste.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 4. resultados (CV)
+\begin{frame}{Resultados: CV aninhada e teste de \anoTeste}
+\centering
+\resizebox{\linewidth}{!}{\input{../reports/latex/tabela-desempenho}}
+
+\vspace{0.8em}
+\begin{itemize}
+\item Friedman: $\chi^2(\friedmanGl) = \friedmanChi$, $p$ \friedmanP; os \nParesSustentam{} pares têm diferenças que se
+  sustentam.
+\item \cod{boosting} $-$ logística: \parBL{} \parICBL{} (\parPctBL), melhor em \parFoldsBL{} de \nMedidas{} folds.
+  Diferença pequena, mas sustentada: modelo final \cod{\modeloFinal}.
+\item No teste, o IC da PR-AUC fica inteiramente acima da prevalência: a hipótese se confirma.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 5. limiar no teste
+\begin{frame}{No limiar $c = \limiarC$, no teste de \anoTeste}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\linewidth]{figura-avaliacao-02-curva-pr-teste.png}
+\end{column}
+\begin{column}{0.43\textwidth}
+\begin{itemize}
+\item Recall \teRecall{} \teRecallIC: o IC inteiro abaixo da meta de \recallAlvo.
+\item Precisão \tePrecisao{} \tePrecisaoIC.
+\item \nVP{} verdadeiros positivos, \nFN{} falsos negativos, \nFP{} falsos positivos.
+\item Sinaliza \teSinalizados{} das gestantes: \fpPorVp{} sem baixo peso para cada uma com baixo peso.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 6. subgrupos
+\begin{frame}{Recall por subgrupo (IC de Wilson)}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\centering
+\includegraphics[width=\linewidth]{slide-subgrupos.pdf}\\[-0.3em]
+{\tiny tracejado: recall geral (\teRecall); pontilhado: meta (\recallAlvo)}
+\end{column}
+\begin{column}{0.38\textwidth}
+\begin{itemize}
+\item Raça/cor: de \recRacaIgnorada{} (ignorada) a \recRacaPreta{} (preta).
+\item Idade: de \recAdulta{} (\grpAdulta) a \recMenor{} (\grpMenor).
+\item Petrolina \recPetrolina; demais municípios \recDemais.
+\item Um limiar único dá, proporcionalmente, menos consulta extra a quem precisa nos grupos de recall menor.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 7. interpretação
+\begin{frame}{Interpretação: importância por permutação e erros reais}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\centering
+\includegraphics[width=\linewidth]{slide-importancia.pdf}
+\end{column}
+\begin{column}{0.38\textwidth}
+\begin{itemize}
+\item Histórico obstétrico em bloco: \impBloco{} do ganho sobre o trivial; depois ocupação, residência, idade e
+  pré-natal. Raça/cor: \impRaca.
+\item Falso positivo (risco \riscoFP): mãe de \idadeFP, \mesoFP; \vizFP{} dos vizinhos tiveram baixo peso.
+\item Falso negativo (risco \riscoFN): pré-natal só no \prenatalFN; \vizFN{} dos vizinhos.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 8. limitações
+\begin{frame}{Limitações e uso adequado}
+\begin{itemize}
+\item As variáveis da captação são registradas no parto; o que se declara ali pode diferir do início do pré-natal.
+\item O SINASC não identifica a mãe: irmãos podem cair em folds distintos (o teste temporal reduz o risco).
+\item O limiar perdeu recall em \anoTeste{} (\recallCV{} na CV, \teRecall{} no teste); ajustá-lo agora usaria o teste.
+\item ROC-AUC de \teRocBoosting: separa pouco o risco. Acurácia não serve: prever ``sem baixo peso'' para
+  todas daria \acuraciaTrivial.
+\item \textbf{Uso:} apoio à avaliação clínica. Nunca para negar, adiar ou reduzir atendimento, nem como único
+  critério de encaminhamento.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 9. demo docker
+\begin{frame}[fragile]{Demonstração: o pipeline inteiro com um comando}
+\small
+\begin{verbatim}
+git clone https://github.com/luizeduardodev/ml_projeto_av2_facape
+cd ml_projeto_av2_facape/grupos/grupo-01-baixo-peso-sinasc-pe
+git checkout v1.0-entrega
+make docker-build && make docker    # docker build + docker run
+\end{verbatim}
+\normalsize
+\begin{itemize}
+\item Imagem \cod{\imagemBase} fixada por \textit{digest}; Python~\versaoPython, scikit-learn~\versaoSklearn,
+  semente \semente.
+\item Baixa os dados do DATASUS, refaz EDA, busca, CV aninhada e teste; grava tabelas e figuras em \cod{reports/}.
+\item Reprodução num clone limpo, no Docker (\repCpus{} CPUs): \repDentro{} de \repTotal{} itens dentro da tolerância
+  declarada antes.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 10. o que faria diferente
+\begin{frame}{O que eu faria diferente e conclusão}
+\begin{itemize}
+\item Vincular ao SIM para incluir óbitos neonatais como desfecho.
+\item Usar os registros do e-SUS APS feitos na própria captação, em vez dos declarados no parto.
+\item Recalibrar o limiar a cada ano e validar em outros estados do Nordeste.
+\end{itemize}
+\vspace{1em}
+\begin{block}{Conclusão}
+Com o que se sabe na captação, o \textit{gradient boosting} identifica o baixo peso melhor que o preditor trivial e
+manteve o desempenho no ano seguinte. A separação é fraca e o recall é desigual entre subgrupos: apoio à
+avaliação clínica, não substituto.
+\end{block}
+\vspace{0.5em}
+\centering\footnotesize\cod{github.com/luizeduardodev/ml\_projeto\_av2\_facape} (tag \cod{v1.0-entrega})
+\end{frame}
+
+\end{document}
