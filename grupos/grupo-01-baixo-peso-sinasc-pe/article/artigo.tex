@@ -1,68 +1,305 @@
-% ============================================================
-% Artigo do Projeto AV2 — G01 (preencher)
-% Compilar: latexmk -pdf artigo.tex
-% Regra: tabelas e figuras entram por \input{} / \includegraphics{}
-%        do que os scripts geraram. Nunca digite números à mão.
-% ============================================================
-\documentclass[11pt,a4paper]{article}
+% ============================================================================
+% Artigo do Projeto AV2 (G01, E7) no modelo da SBC (sbc-template.sty, baixado do site da SBC).
+% Compilar:  make artigo   (gera os números e compila com Tectonic)
+% Regra: todo número sobre os dados ou os resultados vem de ../reports/latex/numeros.tex, e as tabelas
+% de ../reports/latex/, gerados por `python -m src.artigo` a partir das saídas do pipeline. Os únicos
+% números escritos aqui são os citados de outros trabalhos (seção 2) e as constantes do método (IC 95%).
+% ============================================================================
+\documentclass[12pt]{article}
 
-\usepackage[utf8]{inputenc}
+\usepackage{sbc-template}
 \usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
 \usepackage[brazil]{babel}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{amsmath}
-\usepackage{siunitx}
-\usepackage{hyperref}
-\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,xurl,booktabs,array}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../reports/figures/}}
+\Urlmuskip=0mu
+\input{../reports/latex/numeros}
 
-\title{preencher: título do artigo (ODS + decisão)}
-\author{G01 --- preencher integrantes \\ Machine Learning --- FACAPE 2026.2}
-\date{\today}
+\sloppy
+\newcommand{\cod}[1]{\texttt{#1}}
+\newcommand{\repositorio}{\url{https://github.com/luizeduardodev/ml_projeto_av2_facape}}
+\newcommand{\versaoTag}{\texttt{v1.0-entrega}}
+\newcommand{\pasta}{\texttt{grupos/grupo-01-baixo-peso-sinasc-pe}}
+
+\title{Triagem do risco de baixo peso ao nascer na captação da gestante: modelos com dados do SINASC em
+Pernambuco}
+
+\author{Luiz Eduardo}
+
+\address{Faculdade de Ciências Aplicadas e Sociais de Petrolina (FACAPE)\\
+  Petrolina -- PE -- Brasil}
 
 \begin{document}
+
 \maketitle
 
+\begin{resumo}
+O baixo peso ao nascer (menos de \limiarPeso{}~g) é um dos principais determinantes da mortalidade
+neonatal (ODS~\odsNum, meta~\odsMeta). Este trabalho avalia se o que se sabe na captação da gestante permite
+priorizar uma consulta extra na atenção primária. Com \nDev{} nascidos vivos de gestação única de Pernambuco
+(\anosDev) registrados no SINASC, comparamos um preditor trivial, regressão logística, árvore de decisão e
+\textit{gradient boosting} em validação cruzada aninhada e repetida, com teste de Friedman, pós-teste de
+Wilcoxon com correção de Holm e intervalos corrigidos para folds sobrepostos. O \textit{gradient boosting} foi
+o melhor (PR-AUC \cvPrBoosting{} \cvPrICBoosting{}, contra \cvPrBaseline{} do preditor trivial) e manteve o
+desempenho no teste temporal com os \nTeste{} nascimentos de \anoTeste{}, aberto uma única vez (PR-AUC
+\tePrBoosting{}). No limiar fixado para recall de \recallAlvo{}, porém, ele sinalizou \teSinalizados{} das
+gestantes para identificar \teRecall{} dos casos, com recall desigual entre faixas de idade, grupos de
+raça/cor e regiões. O modelo aprende algo além do trivial, mas separa pouco o risco: pode apoiar a avaliação
+clínica, não substituí-la.
+\end{resumo}
+
 \begin{abstract}
-% 120-180 palavras: problema, dados, método, resultado com número, decisão.
-preencher.
+Low birth weight (under \limiarPesoEn{}~g) is a leading determinant of neonatal mortality (SDG~\odsNum, target
+\odsMeta). We assess whether information available at the first prenatal visit can prioritise an extra
+primary-care visit. Using \nDevEn{} singleton live births from Pernambuco, Brazil (\anosDev, SINASC), we compared
+a trivial predictor, logistic regression, a decision tree and gradient boosting with repeated nested
+cross-validation, the Friedman test, Holm-corrected Wilcoxon post-tests and corrected confidence intervals.
+Gradient boosting performed best (PR-AUC \cvPrBoostingEn{} \cvPrICBoostingEn{} versus \cvPrBaselineEn{}) and held
+up on a temporal test set of \nTesteEn{} births from \anoTeste{}, opened once (PR-AUC \tePrBoostingEn{}). At the
+threshold set for a recall of \recallAlvoEn{}, however, it flagged \teSinalizadosEn{} of pregnancies to find
+\teRecallEn{} of cases, with unequal recall across age, race/colour and regions. The model learns more than the
+trivial predictor but separates risk poorly: it may support, not replace, clinical judgement.
 \end{abstract}
 
 \section{Introdução}
-% ODS + meta numerada; problema local; pergunta; decisão; contribuição.
-preencher.
 
-\section{Métodos}
-\subsection{Dados}
-% fonte, licença, recorte, volume, alvo, limpeza, LGPD.
-preencher.
+O baixo peso ao nascer está ligado à mortalidade e à morbidade neonatal: cerca de um em cada sete nascidos
+vivos no mundo, em 2015, tinha menos de \limiarPeso~g \cite{blencowe2019lbw}, e a Organização Mundial da Saúde
+propôs reduzir essa proporção em 30\% até 2025 \cite{who2014lbw}. Reduzi-lo
+contribui para a meta~\odsMeta{} da Agenda~2030, que busca acabar com as mortes evitáveis de recém-nascidos
+\cite{onu2015agenda}. Em Pernambuco, \prevPEUltimo{} dos nascidos vivos de \anoUltimo{} tiveram baixo peso; em
+Petrolina, \prevPetrolinaUltimo{}, acima da média do estado em todos os anos de \anosAuditoria{}
+\cite{ms2026sinasc}.
 
-\subsection{Preparação e validação}
-% pipeline, split, CV repetida, ausência de vazamento.
-preencher.
+Na Estratégia Saúde da Família (ESF), identificar a gestante de maior risco depende da avaliação clínica de
+cada equipe, enquanto o SINASC acumula anos de nascimentos do território sem uso para priorizar o
+acompanhamento. A decisão estudada é: \emph{se o modelo indicar risco $\geq c$ (limiar
+escolhido na validação para recall $\geq$ \recallAlvo), a equipe da ESF fará consulta extra e avaliação
+nutricional em até sete dias}. O falso negativo custa mais que o falso positivo (uma consulta a mais).
 
-\subsection{Modelos e protocolo estatístico}
-% baseline + 3 famílias; folds idênticos; teste escolhido; efeito e IC.
-preencher.
+A pergunta é se, em gestações únicas, o que se sabe na captação (perfil da mãe, histórico obstétrico, mês de
+início do pré-natal e região) identifica quem terá um bebê com baixo peso melhor que o preditor trivial, sem
+queda relevante de recall entre subgrupos. A hipótese, falsificável, é que o melhor modelo tenha PR-AUC com
+IC 95\% inteiramente acima da prevalência (\prevDev{}), que é a PR-AUC do preditor trivial. As contribuições
+são: (i) usar só variáveis disponíveis na captação, sem as do parto; (ii) comparar \nModelos{} modelos com
+validação aninhada, teste estatístico pareado e teste temporal aberto uma única vez; (iii) medir o desempenho
+por subgrupo e analisar erros reais; e (iv) publicar o processo reproduzível com um único comando.
+
+\section{Trabalhos relacionados}
+
+\cite{victor2025araraquara} compararam \textit{random forest}, XGBoost, CatBoost e LightGBM em 1.579 gestantes
+da coorte de Araraquara (SP), com SMOTE e divisão 80/20; todos chegaram a AUROC de 0,94, e a idade gestacional
+foi o preditor mais influente. \cite{bekele2022ethiopia} usou 2.110 nascimentos
+da Etiópia, com SMOTE e divisão 80/20, e relatou acurácia de 91,6\% e ROC-AUC de 96,8\% com \textit{random
+forest}, entre cujos atributos estão o sexo do bebê, a gestação gemelar e o parto cesáreo.
+\cite{pollob2022bangladesh} compararam regressão logística e árvore em 2.351 nascimentos de Bangladesh
+(16,2\% de baixo peso): a logística teve acurácia de 87,6\%, mas AUC de 0,59 e especificidade de 17,7\%.
+
+Com o SINASC, \cite{araujo2023sinasc} compararam logística, \textit{random forest} e rede neural com divisão
+aleatória 70/30 e subamostragem no treino e no teste, incluindo o número de consultas e o tipo de
+gravidez; o \textit{random forest} teve acurácia de 0,956 e F1 de 0,599, e a logística, F1 de zero.
+\cite{vendrami2025sinasc} usou 6,7 milhões de nascimentos de São Paulo (2012--2023), com semanas de gestação,
+Apgar, tipo de parto e número de consultas entre os atributos, e relatou acurácia média de 93,1\%.
+
+Para a decisão aqui estudada, esses estudos usam variáveis conhecidas só no parto ou depois (idade gestacional,
+Apgar, tipo de parto, número de consultas, sexo do bebê), relatam acurácia num problema desbalanceado e avaliam
+numa divisão aleatória, sem teste entre modelos ou com teste sobre acurácias. Aqui, os atributos são os da
+captação, a métrica é a PR-AUC, a comparação usa validação aninhada e testes pareados, e o teste é um ano
+posterior ao do treino.
+
+\section{Dados}
+
+Os dados são as declarações de nascido vivo de mães residentes em Pernambuco no SINASC (arquivos
+\cod{DNPE}), baixados do servidor do DATASUS por script e conferidos por SHA-256 \cite{ms2026sinasc}. O portal
+de dados abertos declara a licença CC BY-ND~3.0; a base não é redistribuída. A auditoria cobriu \anosAuditoria;
+como a prevalência sobe ao longo do período, a modelagem usa só \anosDev{} como desenvolvimento e \anoTeste{}
+como teste temporal.
+
+A população é a das gestações únicas com mês de início do pré-natal registrado, que são as que passam pela
+captação: \pctPopDev{} dos \nPeriodoDev{} registros do desenvolvimento. As gestações múltiplas, com
+\prevMultipla{} de baixo peso, já são de alto risco por definição \cite{ms2022altorisco} e vazariam entre folds,
+porque não há identificador da mãe. Ficaram \nDev{} registros no desenvolvimento (\prevDev{} de baixo peso) e
+\nTeste{} no teste (\prevTeste). O alvo é o peso ao nascer abaixo de \limiarPeso{}~g; pesos fora de uma faixa
+plausível e duplicatas exatas foram removidos.
+
+São usadas \nColunas{} colunas conhecidas na captação: idade, escolaridade, raça/cor e situação conjugal da
+mãe; ocupação (grande grupo da CBO); residência (mesorregião do IBGE e um indicador de Petrolina); mês de
+início do pré-natal; e seis colunas do histórico obstétrico (gestações, partos vaginais, cesáreas, filhos vivos,
+perdas e paridade). Ficaram de fora, por só existirem no parto ou depois, as semanas de gestação, o tipo de
+parto, o Apgar, o sexo do bebê e o número de consultas, que depende da duração da gestação. Datas,
+estabelecimento e município exato foram removidos; nenhuma contagem abaixo de \celulaMinima{} é publicada.
+
+\section{Metodologia}
+
+O pré-processamento fica dentro de um \cod{Pipeline} do scikit-learn \cite{pedregosa2011sklearn}, ajustado só
+no treino de cada fold: mediana para numéricos ausentes, categoria ``ignorado'' para categóricos, \textit{splines}
+na idade (a prevalência tem forma de U), categorias para o mês de início do pré-natal e o histórico, e
+\textit{one-hot}, num total de \nAtributos{} atributos. Os modelos são o preditor trivial (prevalência do treino),
+a regressão logística, a árvore de decisão e o \textit{gradient boosting} (\cod{HistGradientBoostingClassifier}).
+A métrica é a PR-AUC, mais informativa que a ROC-AUC com \prevDev{} de positivos \cite{saito2015pr}.
+
+Os hiperparâmetros foram escolhidos por busca em grade (\nCandidatos{} combinações nas três famílias, CV
+estratificada de \nFoldsBusca{} folds no desenvolvimento). A comparação usa CV aninhada: \nRepeticoes{} repetições
+de \nFoldsExt{} folds externos estratificados, os mesmos para todos os modelos (\nMedidas{} medidas pareadas), com
+a busca refeita no treino de cada fold externo (CV interna de \nFoldsInt{} folds). Como os folds de uma CV
+repetida compartilham treino, os IC 95\% usam o $t$ corrigido de Nadeau e Bengio
+\cite{nadeau2003inference,bouckaert2004replicability}. O teste global é o de Friedman e, para os \nPares{} pares,
+o de Wilcoxon pareado com correção de Holm \cite{demsar2006statistical,holm1979}; o tamanho de efeito é o
+$\delta$ de Cliff \cite{romano2006cliff}. Uma diferença ``se sustenta'' se $p$ (Holm) $<$ \alfa{} \emph{e} o IC
+corrigido não contém o zero. O modelo final é, por regra fixada antes, o mais simples cuja diferença para o de
+maior PR-AUC média não se sustenta; o limiar $c$ é o maior com recall $\geq$ \recallAlvo{} nas predições fora do
+fold.
+
+Modelo, hiperparâmetros e limiar foram registrados antes de o teste de \anoTeste{} ser lido, em \dataAbertura;
+toda execução posterior avalia o teste com essas decisões. O modelo final foi reajustado no desenvolvimento
+inteiro, e os IC no teste vêm de \nBootstrap{} reamostragens. A
+interpretação usa importância por permutação no teste (\nPermutacoes{} repetições), com as seis colunas do
+histórico também embaralhadas em bloco, porque colunas dependentes dividem a importância \cite{hooker2021permutation};
+e três erros reais, escolhidos por regra fixa (o falso positivo de maior risco, o falso negativo de menor risco
+e o caso mais próximo de $c$), descritos pelo efeito de cada coluna no risco, ao receber valores de \nDoadores{}
+registros do desenvolvimento, e pela taxa de baixo peso entre os \nVizinhos{} registros de \anoTeste{} de risco
+mais próximo (vizinhos).
 
 \section{Resultados}
-% \input{../reports/tables/tabela-comparativa.tex}
-% \includegraphics[width=\linewidth]{../reports/figures/figura-comparacao.png}
-preencher.
+
+Na CV aninhada (Tabela~\ref{tab:desempenho}), o teste de Friedman rejeita a igualdade
+dos \nModelos{} modelos ($\chi^2(\friedmanGl) = \friedmanChi$, $p$ \friedmanP), e os \nParesSustentam{} pares
+têm diferenças que se sustentam (Tabela~\ref{tab:pares}). O \cod{boosting} supera a logística em todos os
+\parFoldsBL{} folds, mas por \parBL{} \parICBL{} de PR-AUC (\parPctBL), uma diferença pequena
+(Figura~\ref{fig:cv}). Como ela se sustenta, a regra escolheu o \cod{boosting} (taxa de aprendizado
+\hpLearningRate, \hpFolhas{} folhas), com $c = \limiarC$. Na prática, para achar \recallCV{} dos casos na CV, o
+\cod{boosting} sinaliza \sinalizadosCVBoosting{} das gestantes e a logística \sinalizadosCVLogistica: \difPorMil{}
+consultas extras a menos por mil gestantes. A hipótese se confirma: o IC da PR-AUC do \cod{boosting} fica
+inteiramente acima da prevalência (ganho de \ganhoCV{} sobre o trivial).
+
+\begin{table}[ht]
+\centering
+\caption{PR-AUC na CV aninhada (\nMedidas{} folds, IC corrigido) e PR-AUC, ROC-AUC e Brier no teste de
+\anoTeste{} (IC por \textit{bootstrap}). Na PR-AUC, o preditor trivial vale a prevalência.}
+\label{tab:desempenho}
+\input{../reports/latex/tabela-desempenho}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Comparação par a par na CV aninhada: diferença média de PR-AUC (a $-$ b) com IC corrigido,
+Wilcoxon com correção de Holm e $\delta$ de Cliff.}
+\label{tab:pares}
+\input{../reports/latex/tabela-pares}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.84\linewidth]{figura-avaliacao-01-comparacao-cv.png}
+\caption{À esquerda, PR-AUC de cada modelo na CV aninhada (média e IC 95\% corrigido). À direita, diferença
+de PR-AUC do \cod{boosting} para a logística e para a árvore em cada fold (pontos), com média e IC.}
+\label{fig:cv}
+\end{figure}
+
+No teste de \anoTeste, a PR-AUC do \cod{boosting} (\tePrBoosting{} \tePrICBoosting) ficou dentro do IC da CV,
+apesar da prevalência maior (\prevTeste), e acima da logística por \teDeltaBL{} \teDeltaICBL{}. No limiar $c$, o recall foi de
+\teRecall{} \teRecallIC, com o IC inteiro abaixo da meta, e a precisão de \tePrecisao{} \tePrecisaoIC: foram
+\nVP{} verdadeiros positivos, \nFN{} falsos negativos e \nFP{} falsos positivos, ou cerca de \fpPorVp{} gestantes
+sinalizadas sem baixo peso para cada uma com baixo peso.
+
+
+Com um limiar único, o recall varia entre subgrupos (Tabela~\ref{tab:subgrupos}): de \recRacaIgnorada{}
+(raça/cor ignorada) a \recRacaPreta{} (mães pretas), e de \recAdulta{} (\grpAdulta, a maioria) a
+\recMenor{} (\grpMenor). Petrolina teve recall de \recPetrolina, acima dos demais municípios
+(\recDemais).
+
+\begin{table}[ht]
+\centering
+\caption{Recall e precisão do \cod{boosting} no limiar $c$, por subgrupo, no teste de \anoTeste{} (IC de
+Wilson). Grupos com contagens abaixo de \celulaMinima{} foram juntados a outro grupo da mesma variável (``+'').}
+\label{tab:subgrupos}
+\input{../reports/latex/tabela-subgrupos}
+\end{table}
+
+O histórico obstétrico, embaralhado em bloco, responde por \impBloco{} do ganho do modelo sobre o trivial
+(Figura~\ref{fig:importancia}); a coluna de filhos vivos sozinha aparece acima do bloco, um artefato de
+embaralhar colunas dependentes \cite{hooker2021permutation}. Seguem ocupação (\impOcupacao), residência
+(\impResidencia), idade da mãe (\impIdade) e mês de início do pré-natal (\impPrenatal); a raça/cor quase não é
+usada (\impRaca). Nos três erros, o falso positivo (risco \riscoFP) é uma mãe de \idadeFP, do \mesoFP, com pré-natal a
+partir do \prenatalFP; a coluna que mais elevou o risco foi a \colFP{} (\efeitoFP), e entre os vizinhos \vizFP{}
+tiveram baixo peso, bem acima do geral. O falso negativo (risco \riscoFN) iniciou o pré-natal só no
+\prenatalFN, a coluna que mais baixou o risco (\efeitoFN); entre os vizinhos, \vizFN{} tiveram baixo peso. No
+caso limítrofe, a coluna que mais pesou foi a \colLim{} (\efeitoLim), e os vizinhos têm \vizLim, perto da
+prevalência de \anoTeste.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{../reports/latex/figura-importancia.pdf}
+\caption{Importância por permutação do \cod{boosting} no teste: queda da PR-AUC ao embaralhar cada coluna
+(média e desvio em \nPermutacoes{} repetições). Em cinza, o histórico obstétrico embaralhado em bloco.}
+\label{fig:importancia}
+\end{figure}
+
+
 
 \section{Discussão}
-% o que o modelo erra, por subgrupo, interpretação, ameaças à validade.
-preencher.
+
+As colunas mais usadas são plausíveis: a paridade e as perdas anteriores estão entre os determinantes descritos
+por \cite{kramer1987determinants}; idade, início do pré-natal, ocupação e residência marcam antes a condição
+socioeconômica e o acesso ao cuidado do que causas. Nos erros, o modelo segue os casos parecidos: o falso
+positivo está num perfil de risco alto e o falso negativo, num perfil em que o baixo peso é raro; perto de $c$,
+não há informação para separar quem terá baixo peso.
+
+A ROC-AUC de \teRocBoosting{} no teste fica muito abaixo das relatadas por
+\cite{victor2025araraquara,bekele2022ethiopia} e próxima da AUC de \cite{pollob2022bangladesh}. A diferença vem
+provavelmente dos atributos: idade gestacional, Apgar e tipo de parto quase definem o desfecho, mas não existem
+na captação. Acurácias acima de 90\%
+\cite{bekele2022ethiopia,vendrami2025sinasc} também precisam ser lidas contra a de quem prevê ``sem baixo
+peso'' para todos, que aqui seria de \acuraciaTrivial. Como em \cite{magalhaes2026prematuros}, o limiar foi orientado pela sensibilidade e avaliado num
+período posterior; aqui, porém, ele não se transferiu por inteiro: o recall caiu de \recallCV{} na CV para
+\teRecall{} em \anoTeste, provavelmente pela mudança de distribuição e pelo reajuste no desenvolvimento
+inteiro.
+
+Para a meta~\odsMeta, o resultado é modesto: sinalizar \teSinalizados{} das gestantes, com \fpPorVp{} sem baixo
+peso para cada uma com baixo peso, pode ser aceitável para uma consulta de baixo custo, não para recursos escassos. O recall menor nas mães de \grpAdulta,
+no grupo de raça/cor amarela ou parda e nas de raça/cor ignorada significa que uma regra baseada só no modelo daria,
+proporcionalmente, menos consulta extra a quem dela precisa nesses grupos. O modelo não deve ser usado para
+negar, adiar ou reduzir o atendimento de nenhuma gestante, nem como único critério de encaminhamento.
+
+\section{Limitações}
+
+As variáveis da captação foram registradas no parto, e o que se declara ali pode diferir do que se registraria
+no início do pré-natal. O SINASC não identifica a mãe, então irmãos de anos diferentes podem cair
+em folds distintos; o teste temporal reduz, mas não elimina, esse risco. A CV mistura anos no treino e na
+validação, e o limiar perdeu recall em \anoTeste; ajustá-lo agora usaria o teste para decidir. Parte da
+ocupação são códigos especiais do SINASC de significado não confirmado, e não houve validação fora de
+Pernambuco. Com mais tempo e dados, faríamos o vínculo com o SIM (óbitos neonatais), usaríamos os registros do
+e-SUS APS feitos na própria captação (de acesso restrito), recalibraríamos o limiar a cada ano e testaríamos o
+modelo em outros estados do Nordeste.
 
 \section{Conclusão}
-% resposta à pergunta, decisão recomendada, limitações, trabalho futuro.
-preencher.
 
-\section*{Disponibilidade}
-Código, dados (link/hash) e instruções: preencher (URL do repositório, tag
-\texttt{v1.0-entrega}, comando \texttt{docker run}).
+Com o que se sabe na captação, o \cod{gradient boosting} identifica o baixo peso ao nascer melhor que o
+preditor trivial e manteve esse desempenho no ano seguinte ao do treino. A separação do risco é fraca e o recall
+é desigual entre subgrupos, então o modelo só se justifica como apoio à avaliação clínica, nunca como critério
+único de encaminhamento.
 
-\bibliographystyle{plain}
+\section*{Declaração de reprodutibilidade}
+
+{\raggedright
+Código, configuração e resultados estão em \repositorio{} (pasta \pasta, versão \versaoTag). Os dados brutos não
+são versionados: o pipeline os baixa do DATASUS e confere o SHA-256 de cada arquivo. O comando único é
+\cod{make docker-build \&\& make docker} (\cod{docker build} e \cod{docker run} da imagem do \cod{Dockerfile},
+baseada em \cod{\imagemBase} fixada pelo \textit{digest} \cod{sha256:\imagemDigest}\ldots), com
+Python~\versaoPython, scikit-learn~\versaoSklearn{} e semente \semente. Uma reprodução completa num clone limpo,
+no Docker (Linux \repProcessador, \repCpus{} CPUs), ficou dentro da tolerância declarada antes em \repDentro{} de
+\repTotal{} itens comparados (commit \cod{\repCommit}). Tabelas, figuras e números deste artigo são gerados por
+script a partir das saídas do pipeline.\par}
+
+\section*{Uso de IA generativa}
+
+O Claude Code (Anthropic) foi usado para pesquisar fontes, escrever código e redigir os documentos e este artigo;
+as afirmações escritas à mão foram conferidas por checagens automáticas, e as referências, na fonte. A
+responsabilidade técnica é do autor.
+
+\bibliographystyle{sbc}
 \bibliography{referencias}
 
 \end{document}

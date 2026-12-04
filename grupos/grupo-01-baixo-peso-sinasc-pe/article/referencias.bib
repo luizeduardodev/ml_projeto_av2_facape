@@ -1,21 +1,142 @@
-% Referências do artigo (mínimo 8 na entrega E7).
-% Exemplos de referências que quase todo projeto de ML cita — substitua pelas
-% fontes reais do seu problema (dados, domínio, método e estatística).
+% Referências do artigo (G01, E7). Cada entrada foi conferida na fonte (página do periódico, PubMed/Europe PMC,
+% repositório institucional ou anais) antes de ser citada.
+
+% --- problema e contexto -------------------------------------------------------------------------------------
 
 @misc{onu2015agenda,
   author       = {{Organiza{\c{c}}{\~a}o das Na{\c{c}}{\~o}es Unidas}},
-  title        = {Transformando nosso mundo: a Agenda 2030 para o Desenvolvimento Sustent{\'a}vel},
+  title        = {Transformando nosso mundo: a {Agenda} 2030 para o Desenvolvimento Sustent{\'a}vel},
   year         = {2015},
   howpublished = {\url{https://brasil.un.org/pt-br/91863-agenda-2030-para-o-desenvolvimento-sustentavel}}
 }
 
+@article{blencowe2019lbw,
+  author  = {Blencowe, Hannah and others},
+  title   = {National, regional, and worldwide estimates of low birthweight in 2015, with trends from 2000: a systematic analysis},
+  journal = {The Lancet Global Health},
+  volume  = {7},
+  number  = {7},
+  pages   = {e849--e860},
+  year    = {2019},
+  doi     = {10.1016/S2214-109X(18)30565-5}
+}
+
+@techreport{who2014lbw,
+  author      = {{World Health Organization}},
+  title       = {Global nutrition targets 2025: low birth weight policy brief},
+  institution = {World Health Organization},
+  type        = {Policy brief},
+  address     = {Genebra},
+  number      = {WHO/NMH/NHD/14.5},
+  year        = {2014}
+}
+
+@article{kramer1987determinants,
+  author  = {Kramer, Michael S.},
+  title   = {Determinants of low birth weight: methodological assessment and meta-analysis},
+  journal = {Bulletin of the World Health Organization},
+  volume  = {65},
+  number  = {5},
+  pages   = {663--737},
+  year    = {1987}
+}
+
+@book{ms2022altorisco,
+  author    = {{Minist{\'e}rio da Sa{\'u}de}},
+  title     = {Manual de gesta{\c{c}}{\~a}o de alto risco},
+  publisher = {Minist{\'e}rio da Sa{\'u}de},
+  address   = {Bras{\'i}lia},
+  year      = {2022}
+}
+
+@misc{ms2026sinasc,
+  author       = {{Minist{\'e}rio da Sa{\'u}de}},
+  title        = {Sistema de Informa{\c{c}}{\~o}es sobre Nascidos Vivos ({SINASC}): arquivos {DNPE}, 2015--2024},
+  year         = {2026},
+  howpublished = {\url{https://dadosabertos.saude.gov.br/dataset/sistema-de-informacao-sobre-nascidos-vivos-sinasc}},
+  note         = {DATASUS. Acesso em 23 nov. 2026}
+}
+
+% --- trabalhos relacionados ------------------------------------------------------------------------------------
+
+@article{victor2025araraquara,
+  author  = {Victor, Aud{\^e}ncio and Almeida, F. and Xavier, S. P. and Rond{\'o}, Patr{\'i}cia H. C.},
+  title   = {Predicting low birth weight risks in pregnant women in {Brazil} using machine learning algorithms: data from the {Araraquara} cohort study},
+  journal = {BMC Pregnancy and Childbirth},
+  volume  = {25},
+  pages   = {320},
+  year    = {2025},
+  doi     = {10.1186/s12884-025-07351-3}
+}
+
+@article{bekele2022ethiopia,
+  author  = {Bekele, Wondesen Teshome},
+  title   = {Machine learning algorithms for predicting low birth weight in {Ethiopia}},
+  journal = {BMC Medical Informatics and Decision Making},
+  volume  = {22},
+  pages   = {232},
+  year    = {2022},
+  doi     = {10.1186/s12911-022-01981-9}
+}
+
+@article{pollob2022bangladesh,
+  author  = {Pollob, S. M. Ashikul Islam and Abedin, Md. Menhazul and Islam, Md. Touhidul and Islam, Md. Merajul and Maniruzzaman, Md.},
+  title   = {Predicting risks of low birth weight in {Bangladesh} with machine learning},
+  journal = {PLOS ONE},
+  volume  = {17},
+  number  = {5},
+  pages   = {e0267190},
+  year    = {2022},
+  doi     = {10.1371/journal.pone.0267190}
+}
+
+@inproceedings{araujo2023sinasc,
+  author    = {Araujo, Saulo A. and dos Santos, Jo{\~a}o V. R. and Gandolfi, Vin{\'i}cius C. and Torezzan, Cristiano},
+  title     = {M{\'e}todos de aprendizado de m{\'a}quina aplicados para a previs{\~a}o de prematuridade e do peso ao nascer no {Brasil} com base em dados p{\'u}blicos},
+  booktitle = {Proceeding Series of the Brazilian Society of Computational and Applied Mathematics (XLII CNMAC)},
+  volume    = {10},
+  pages     = {010267},
+  year      = {2023}
+}
+
+@mastersthesis{vendrami2025sinasc,
+  author = {Vendrami, Juan},
+  title  = {Aplica{\c{c}}{\~a}o de m{\'e}todos de machine learning para predi{\c{c}}{\~a}o e sele{\c{c}}{\~a}o de atributos na classifica{\c{c}}{\~a}o de baixo peso ao nascer},
+  school = {Universidade Estadual Paulista (UNESP), Guaratinguet{\'a}},
+  type   = {Trabalho de Gradua{\c{c}}{\~a}o ({Engenharia de Produ{\c{c}}{\~a}o Mec{\^a}nica})},
+  year   = {2025}
+}
+
+@inproceedings{magalhaes2026prematuros,
+  author    = {Magalh{\~a}es, Sayonara C. O. and Azevedo, Karolayne S. and de Souza, Lu{\'i}sa C. and Dalmolin, Matheus and Fernandes, Marcelo A. C.},
+  title     = {Predi{\c{c}}{\~a}o de mortalidade em prematuros no {Brasil} com otimiza{\c{c}}{\~a}o de limiar orientada {\`a} sensibilidade cl{\'i}nica e valida{\c{c}}{\~a}o temporal},
+  booktitle = {Anais do Simp{\'o}sio Brasileiro de Computa{\c{c}}{\~a}o Aplicada {\`a} Sa{\'u}de (SBCAS)},
+  pages     = {13--24},
+  publisher = {SBC},
+  year      = {2026},
+  doi       = {10.5753/sbcas.2026.20234}
+}
+
+% --- método e estatística --------------------------------------------------------------------------------------
+
 @article{pedregosa2011sklearn,
-  author  = {Pedregosa, F. and others},
+  author  = {Pedregosa, F. and Varoquaux, G. and Gramfort, A. and others},
   title   = {Scikit-learn: Machine Learning in {P}ython},
   journal = {Journal of Machine Learning Research},
   volume  = {12},
   pages   = {2825--2830},
   year    = {2011}
+}
+
+@article{saito2015pr,
+  author  = {Saito, Takaya and Rehmsmeier, Marc},
+  title   = {The Precision-Recall Plot Is More Informative than the {ROC} Plot When Evaluating Binary Classifiers on Imbalanced Datasets},
+  journal = {PLOS ONE},
+  volume  = {10},
+  number  = {3},
+  pages   = {e0118432},
+  year    = {2015},
+  doi     = {10.1371/journal.pone.0118432}
 }
 
 @article{demsar2006statistical,
@@ -27,6 +148,16 @@
   year    = {2006}
 }
 
+@article{holm1979,
+  author  = {Holm, Sture},
+  title   = {A simple sequentially rejective multiple test procedure},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979}
+}
+
 @article{nadeau2003inference,
   author  = {Nadeau, Claude and Bengio, Yoshua},
   title   = {Inference for the Generalization Error},
@@ -36,11 +167,29 @@
   year    = {2003}
 }
 
-@article{saito2015pr,
-  author  = {Saito, Takaya and Rehmsmeier, Marc},
-  title   = {The Precision-Recall Plot Is More Informative than the {ROC} Plot},
-  journal = {PLOS ONE},
-  volume  = {10},
-  number  = {3},
-  year    = {2015}
+@inproceedings{bouckaert2004replicability,
+  author    = {Bouckaert, Remco R. and Frank, Eibe},
+  title     = {Evaluating the Replicability of Significance Tests for Comparing Learning Algorithms},
+  booktitle = {Advances in Knowledge Discovery and Data Mining (PAKDD 2004)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {3056},
+  pages     = {3--12},
+  publisher = {Springer},
+  year      = {2004}
+}
+
+@inproceedings{romano2006cliff,
+  author    = {Romano, Jeanine and Kromrey, Jeffrey D. and Coraggio, Jesse and Skowronek, Jeff},
+  title     = {Appropriate statistics for ordinal level data: Should we really be using t-test and {Cohen's} d for evaluating group differences on the {NSSE} and other surveys?},
+  booktitle = {Annual Meeting of the Florida Association of Institutional Research},
+  year      = {2006}
+}
+
+@article{hooker2021permutation,
+  author  = {Hooker, Giles and Mentch, Lucas and Zhou, Siyu},
+  title   = {Unrestricted permutation forces extrapolation: variable importance requires at least one more model, or there is no free variable importance},
+  journal = {Statistics and Computing},
+  volume  = {31},
+  pages   = {82},
+  year    = {2021}
 }
