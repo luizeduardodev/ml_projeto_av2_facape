@@ -22,7 +22,7 @@ import pandas as pd  # noqa: E402
 
 from src.config import RAIZ, carregar_config  # noqa: E402
 from src.documentos import atualizar_varios, fmt_dec, fmt_int, fmt_pct, tabela_md  # noqa: E402
-from src.evaluation.eda import GRADE, TEXTO, TEXTO_2  # noqa: E402  (aplica o estilo das figuras)
+from src.evaluation.eda import GRADE, TEXTO, TEXTO_2, salvar_figura  # noqa: E402  (aplica o estilo das figuras)
 from src.evaluation.estatistica import diferenca_se_sustenta, friedman, ic_corrigido, modelo_final, pares  # noqa: E402
 from src.models.treino import DECISOES, ler_runs  # noqa: E402
 
@@ -242,8 +242,7 @@ def gerar_relatorios(cfg: dict) -> None:
     tabela_pares.round({c: 6 for c in tabela_pares.columns if c not in colunas_p}).to_csv(
         tabelas / "tabela-avaliacao-pares.csv", index=False)
     fig, dados = figura_comparacao(tabela, execucao, cfg, decisoes["modelo_final"] if decisoes else None)
-    fig.savefig(figuras / "figura-avaliacao-01-comparacao-cv.png", bbox_inches="tight", facecolor="white")
-    plt.close(fig)
+    salvar_figura(fig, figuras / "figura-avaliacao-01-comparacao-cv.png")
     dados.round(6).to_csv(tabelas / "tabela-avaliacao-01-comparacao-cv.csv", index=False)
 
 

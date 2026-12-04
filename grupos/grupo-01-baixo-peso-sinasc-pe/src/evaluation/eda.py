@@ -22,6 +22,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import ScalarFormatter  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
@@ -40,6 +41,24 @@ plt.rcParams.update({
     "grid.linewidth": 0.8, "axes.axisbelow": True, "axes.spines.top": False, "axes.spines.right": False,
     "legend.frameon": False,
 })
+
+
+class _VirgulaDecimal(ScalarFormatter):
+    """Marcas de eixo com vírgula decimal (pt-BR), sem depender do locale do sistema (a imagem Docker não tem)."""
+
+    def __call__(self, x, pos=None):
+        return super().__call__(x, pos).replace(".", ",")
+
+
+def salvar_figura(fig: plt.Figure, caminho, **opcoes) -> None:
+    """Grava com vírgula decimal nos eixos numéricos e fecha. Usada nas figuras da avaliação (E5/E6); as da EDA
+    seguem como na E3, porque o notebook guarda as imagens e a checagem da E3 exige que sejam idênticas."""
+    for ax in fig.axes:
+        for eixo in (ax.xaxis, ax.yaxis):
+            if type(eixo.get_major_formatter()) is ScalarFormatter:
+                eixo.set_major_formatter(_VirgulaDecimal())
+    fig.savefig(caminho, bbox_inches="tight", facecolor="white", **opcoes)
+    plt.close(fig)
 
 
 # ------------------------------------------------------------------ utilidades

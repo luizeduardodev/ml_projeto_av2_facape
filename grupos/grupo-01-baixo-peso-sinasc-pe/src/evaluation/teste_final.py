@@ -38,7 +38,7 @@ from src.config import RAIZ, carregar_config  # noqa: E402
 from src.documentos import atualizar_varios, fmt_dec, fmt_int, fmt_pct, tabela_md  # noqa: E402
 from src.evaluation.comparacao import CORES, DECISOES_E5, README  # noqa: E402
 from src.evaluation import interpretacao  # noqa: E402
-from src.evaluation.eda import TEXTO, TEXTO_2, wilson  # noqa: E402
+from src.evaluation.eda import TEXTO, TEXTO_2, salvar_figura, wilson  # noqa: E402
 from src.models.familias import montar_pipeline  # noqa: E402
 from src.models.treino import DECISOES  # noqa: E402
 
@@ -407,15 +407,12 @@ def executar(cfg: dict, mesorregioes: dict, seed: int, commit: str) -> dict:
     grupos.drop(columns=["vp", "fn", "fp"]).round(6).to_csv(tabelas / "tabela-teste-2024-subgrupos.csv", index=False)
     for nome, (fig, dados) in {"02-curva-pr-teste": figura_curva_pr(y, predicoes, final, limiar, ponto),
                                "03-matriz-confusao-teste": figura_matriz(matriz, final, limiar)}.items():
-        fig.savefig(figuras / f"figura-avaliacao-{nome}.png", bbox_inches="tight", facecolor="white")
-        plt.close(fig)
+        salvar_figura(fig, figuras / f"figura-avaliacao-{nome}.png")
         dados.round(6).to_csv(tabelas / f"tabela-avaliacao-{nome}.csv", index=False)
     fig = figura_subgrupos(grupos, final, ponto[f"{final}|recall"], decisoes["recall_alvo"])
-    fig.savefig(figuras / "figura-avaliacao-04-subgrupos-teste.png", bbox_inches="tight", facecolor="white")
-    plt.close(fig)
+    salvar_figura(fig, figuras / "figura-avaliacao-04-subgrupos-teste.png")
     fig, _ = interpretacao.figura(importancia, final)
-    fig.savefig(figuras / "figura-avaliacao-05-importancia-teste.png", bbox_inches="tight", facecolor="white")
-    plt.close(fig)
+    salvar_figura(fig, figuras / "figura-avaliacao-05-importancia-teste.png")
     importancia.round(6).to_csv(tabelas / "tabela-interpretacao-importancia.csv", index=False)
     casos.round(6).to_csv(tabelas / "tabela-interpretacao-erros.csv", index=False)
     print(f"[teste] {final}: PR-AUC {ponto[f'{final}|pr_auc']:.4f} [{inf[f'{final}|pr_auc']:.4f}; "
