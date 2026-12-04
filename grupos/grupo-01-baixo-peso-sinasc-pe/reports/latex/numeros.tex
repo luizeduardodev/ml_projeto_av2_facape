@@ -1,0 +1,183 @@
+% Gerado por `python -m src.artigo`; não editar (os números vêm das saídas do pipeline).
+% Usado por article/artigo.tex e slides/apresentacao.tex.
+\newcommand{\odsNum}{3}
+\newcommand{\odsMeta}{3.2}
+\newcommand{\anosAuditoria}{2015--2024}
+\newcommand{\anosDev}{2019--2023}
+\newcommand{\anoTeste}{2024}
+\newcommand{\limiarPeso}{2.500}
+\newcommand{\nRepeticoes}{5}
+\newcommand{\nFoldsExt}{3}
+\newcommand{\nFoldsInt}{3}
+\newcommand{\nMedidas}{15}
+\newcommand{\nFoldsBusca}{3}
+\newcommand{\nCandidatos}{33}
+\newcommand{\recallAlvo}{0{,}70}
+\newcommand{\nBootstrap}{10.000}
+\newcommand{\celulaMinima}{10}
+\newcommand{\nPermutacoes}{10}
+\newcommand{\nVizinhos}{1.000}
+\newcommand{\nDoadores}{500}
+\newcommand{\semente}{42}
+\newcommand{\nModelos}{4}
+\newcommand{\nPares}{6}
+\newcommand{\tolMetricas}{0{,}0005}
+\newcommand{\tolBrier}{0{,}00002}
+\newcommand{\tolLimiar}{0{,}0005}
+\newcommand{\tolTaxas}{0{,}005}
+\newcommand{\nDev}{585.505}
+\newcommand{\nTeste}{104.917}
+\newcommand{\nBPDev}{40.760}
+\newcommand{\nBPTeste}{7.732}
+\newcommand{\prevDev}{6{,}96\%}
+\newcommand{\prevTeste}{7{,}37\%}
+\newcommand{\nPeriodoDev}{621.645}
+\newcommand{\pctPopDev}{94{,}2\%}
+\newcommand{\prevGestUnica}{7{,}14\%}
+\newcommand{\prevMultipla}{59{,}39\%}
+\newcommand{\prevPEUltimo}{8{,}71\%}
+\newcommand{\prevPetrolinaUltimo}{9{,}48\%}
+\newcommand{\anoUltimo}{2024}
+\newcommand{\nColunas}{13}
+\newcommand{\nAtributos}{89}
+\newcommand{\cvPrBaseline}{0{,}0696}
+\newcommand{\cvPrICBaseline}{[0{,}0696; 0{,}0696]}
+\newcommand{\cvRocBaseline}{0{,}5000}
+\newcommand{\cvBrierBaseline}{0{,}0648}
+\newcommand{\cvPrLogistica}{0{,}1033}
+\newcommand{\cvPrICLogistica}{[0{,}1016; 0{,}1050]}
+\newcommand{\cvRocLogistica}{0{,}6080}
+\newcommand{\cvBrierLogistica}{0{,}0641}
+\newcommand{\cvPrArvore}{0{,}0952}
+\newcommand{\cvPrICArvore}{[0{,}0934; 0{,}0971]}
+\newcommand{\cvRocArvore}{0{,}5918}
+\newcommand{\cvBrierArvore}{0{,}0644}
+\newcommand{\cvPrBoosting}{0{,}1063}
+\newcommand{\cvPrICBoosting}{[0{,}1040; 0{,}1087]}
+\newcommand{\cvRocBoosting}{0{,}6124}
+\newcommand{\cvBrierBoosting}{0{,}0640}
+\newcommand{\friedmanChi}{45{,}00}
+\newcommand{\friedmanGl}{3}
+\newcommand{\friedmanP}{$<$ 0{,}0001}
+\newcommand{\nParesSustentam}{6}
+\newcommand{\alfa}{0{,}05}
+\newcommand{\parBL}{0{,}0030}
+\newcommand{\parICBL}{[0{,}0021; 0{,}0039]}
+\newcommand{\parPctBL}{+2{,}9\%}
+\newcommand{\parHolmBL}{0{,}0004}
+\newcommand{\parCliffBL}{0{,}91}
+\newcommand{\parFoldsBL}{15}
+\newcommand{\parBB}{0{,}0367}
+\newcommand{\parICBB}{[0{,}0344; 0{,}0390]}
+\newcommand{\parPctBB}{+52{,}7\%}
+\newcommand{\parHolmBB}{0{,}0004}
+\newcommand{\parCliffBB}{1{,}00}
+\newcommand{\parFoldsBB}{15}
+\newcommand{\parLB}{0{,}0337}
+\newcommand{\parICLB}{[0{,}0320; 0{,}0354]}
+\newcommand{\parPctLB}{+48{,}4\%}
+\newcommand{\parHolmLB}{0{,}0004}
+\newcommand{\parCliffLB}{1{,}00}
+\newcommand{\parFoldsLB}{15}
+\newcommand{\modeloFinal}{boosting}
+\newcommand{\limiarC}{0{,}0619}
+\newcommand{\recallCV}{0{,}700}
+\newcommand{\precisaoCV}{0{,}087}
+\newcommand{\sinalizadosCVLogistica}{56{,}4\%}
+\newcommand{\sinalizadosCVBoosting}{55{,}9\%}
+\newcommand{\difPorMil}{5}
+\newcommand{\hpLearningRate}{0{,}05}
+\newcommand{\hpFolhas}{15}
+\newcommand{\dataAbertura}{2026-12-01}
+\newcommand{\tePrBaseline}{0{,}0737}
+\newcommand{\tePrICBaseline}{[0{,}0721; 0{,}0752]}
+\newcommand{\teRocBaseline}{0{,}5000}
+\newcommand{\teBrierBaseline}{0{,}0683}
+\newcommand{\tePrLogistica}{0{,}1043}
+\newcommand{\tePrICLogistica}{[0{,}1008; 0{,}1082]}
+\newcommand{\teRocLogistica}{0{,}6025}
+\newcommand{\teBrierLogistica}{0{,}0677}
+\newcommand{\tePrArvore}{0{,}0979}
+\newcommand{\tePrICArvore}{[0{,}0947; 0{,}1014]}
+\newcommand{\teRocArvore}{0{,}5889}
+\newcommand{\teBrierArvore}{0{,}0679}
+\newcommand{\tePrBoosting}{0{,}1066}
+\newcommand{\tePrICBoosting}{[0{,}1030; 0{,}1110]}
+\newcommand{\teRocBoosting}{0{,}6041}
+\newcommand{\teBrierBoosting}{0{,}0676}
+\newcommand{\ganhoTeste}{+44{,}7\%}
+\newcommand{\ganhoCV}{+52{,}7\%}
+\newcommand{\teDeltaBB}{0{,}0329}
+\newcommand{\teDeltaICBB}{[0{,}0298; 0{,}0367]}
+\newcommand{\teDeltaBL}{0{,}0023}
+\newcommand{\teDeltaICBL}{[0{,}0006; 0{,}0044]}
+\newcommand{\teRecall}{0{,}679}
+\newcommand{\teRecallIC}{[0{,}669; 0{,}690]}
+\newcommand{\tePrecisao}{0{,}092}
+\newcommand{\tePrecisaoIC}{[0{,}090; 0{,}094]}
+\newcommand{\teSinalizados}{54{,}4\%}
+\newcommand{\nVP}{5.253}
+\newcommand{\nFN}{2.479}
+\newcommand{\nFP}{51.782}
+\newcommand{\nVN}{45.403}
+\newcommand{\fpPorVp}{9{,}9}
+\newcommand{\recRacaIgnorada}{0{,}333}
+\newcommand{\recRacaPreta}{0{,}824}
+\newcommand{\recRacaParda}{0{,}663}
+\newcommand{\recMenor}{0{,}871}
+\newcommand{\recAdulta}{0{,}598}
+\newcommand{\recMaior}{0{,}791}
+\newcommand{\recMata}{0{,}605}
+\newcommand{\recPetrolina}{0{,}754}
+\newcommand{\recDemais}{0{,}674}
+\newcommand{\impBloco}{47{,}0\%}
+\newcommand{\impFilhos}{56{,}0\%}
+\newcommand{\impOcupacao}{35{,}5\%}
+\newcommand{\impResidencia}{31{,}9\%}
+\newcommand{\impIdade}{19{,}6\%}
+\newcommand{\impPrenatal}{15{,}5\%}
+\newcommand{\impRaca}{1{,}8\%}
+\newcommand{\riscoFP}{0{,}3658}
+\newcommand{\vizFP}{17{,}0\%}
+\newcommand{\idadeFP}{45 a 49 anos}
+\newcommand{\prenatalFP}{5\textsuperscript{o} mês}
+\newcommand{\mesoFP}{Sertão}
+\newcommand{\colFP}{residência}
+\newcommand{\efeitoFP}{+0{,}1726}
+\newcommand{\riscoFN}{0{,}0250}
+\newcommand{\vizFN}{3{,}3\%}
+\newcommand{\idadeFN}{20 a 24 anos}
+\newcommand{\prenatalFN}{9\textsuperscript{o} mês}
+\newcommand{\mesoFN}{Agreste}
+\newcommand{\colFN}{mês de início do pré-natal}
+\newcommand{\efeitoFN}{$-$0{,}0127}
+\newcommand{\riscoLim}{0{,}0619}
+\newcommand{\vizLim}{7{,}5\%}
+\newcommand{\idadeLim}{25 a 29 anos}
+\newcommand{\prenatalLim}{2\textsuperscript{o} mês}
+\newcommand{\mesoLim}{Agreste}
+\newcommand{\colLim}{ocupação da mãe}
+\newcommand{\efeitoLim}{$-$0{,}0181}
+\newcommand{\acuraciaTrivial}{93{,}0\%}
+\newcommand{\grpAdulta}{20 a 34 anos}
+\newcommand{\grpMenor}{menos de 20 anos}
+\newcommand{\repDentro}{29}
+\newcommand{\repTotal}{29}
+\newcommand{\repCommit}{1abe5fe}
+\newcommand{\repDifRecall}{0{,}0028}
+\newcommand{\versaoPython}{3.12.7}
+\newcommand{\versaoSklearn}{1.5.2}
+\newcommand{\repProcessador}{aarch64}
+\newcommand{\repCpus}{6}
+\newcommand{\imagemBase}{python:3.12.7-slim-bookworm}
+\newcommand{\imagemDigest}{60d9996b6a8a}
+\newcommand{\nDevEn}{585{,}505}
+\newcommand{\nTesteEn}{104{,}917}
+\newcommand{\cvPrBoostingEn}{0.1063}
+\newcommand{\cvPrICBoostingEn}{[0.1040; 0.1087]}
+\newcommand{\cvPrBaselineEn}{0.0696}
+\newcommand{\tePrBoostingEn}{0.1066}
+\newcommand{\recallAlvoEn}{0.70}
+\newcommand{\teSinalizadosEn}{54.4\%}
+\newcommand{\teRecallEn}{0.679}
+\newcommand{\limiarPesoEn}{2{,}500}

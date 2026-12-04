@@ -1,0 +1,13 @@
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llllll}
+\toprule
+par (a -- b) & $\Delta$ PR-AUC [IC 95\%] & relativo & $p$ (Holm) & $\delta$ de Cliff & sustenta \\
+\midrule
+\texttt{logistica} \textendash{} \texttt{baseline} & 0,0337 [0,0320; 0,0354] & +48,4\% & 0,0004 & 1,00 (grande) & sim \\
+\texttt{arvore} \textendash{} \texttt{baseline} & 0,0256 [0,0238; 0,0275] & +36,8\% & 0,0004 & 1,00 (grande) & sim \\
+\texttt{boosting} \textendash{} \texttt{baseline} & 0,0367 [0,0344; 0,0390] & +52,7\% & 0,0004 & 1,00 (grande) & sim \\
+\texttt{logistica} \textendash{} \texttt{arvore} & 0,0081 [0,0065; 0,0096] & +8,5\% & 0,0004 & 1,00 (grande) & sim \\
+\texttt{boosting} \textendash{} \texttt{logistica} & 0,0030 [0,0021; 0,0039] & +2,9\% & 0,0004 & 0,91 (grande) & sim \\
+\texttt{boosting} \textendash{} \texttt{arvore} & 0,0111 [0,0093; 0,0129] & +11,6\% & 0,0004 & 1,00 (grande) & sim \\
+\bottomrule
+\end{tabular}}

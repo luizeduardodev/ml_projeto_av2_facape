@@ -258,6 +258,12 @@ def etapa_avaliacao(cfg: dict) -> None:
     decisoes = validacao.executar(cfg, X, desenvolvimento[cfg["dados"]["alvo"]], mapa, seed, versao_git())
     print(f"[avaliacao] modelo final: {decisoes['modelo_final']}; limiar {decisoes['limiar_cv']:.4f}")
     teste_final.executar(cfg, mapa, seed, versao_git())
+    # números, tabelas e figura do artigo e dos slides (E7); a compilação do PDF fica em `make artigo`
+    from src import artigo
+    try:
+        artigo.gerar(cfg)
+    except SystemExit as erro:  # uma checagem de coerência do artigo não deve derrubar o pipeline já concluído
+        print(f"[artigo] números do artigo NÃO atualizados: {erro}")
 
 
 ETAPAS = {
