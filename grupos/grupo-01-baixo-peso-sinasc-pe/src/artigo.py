@@ -163,8 +163,12 @@ def numeros(cfg: dict) -> dict[str, str]:
     dec = _json("experiments/decisoes-e5.json")
     reg = _json("experiments/teste-2024.json")
     final = reg["decisoes"]["modelo_final"]
-    if final != dec["modelo_final"] or round(dec["limiar_cv"], 6) != reg["decisoes"]["limiar"]:
-        raise SystemExit("[artigo] decisoes-e5.json difere do registro de abertura do teste")
+    # numa reproducao a CV refeita muda o limiar na 5a ou 6a casa (o teste usa sempre o registrado); acima da
+    # tolerancia declarada antes, ou com outro modelo final, a CV nao corresponde as decisoes do teste
+    tol_limiar = cfg["reproducao"]["limiar"]
+    if final != dec["modelo_final"] or abs(dec["limiar_cv"] - reg["decisoes"]["limiar"]) > tol_limiar:
+        raise SystemExit(f"[artigo] decisoes-e5.json difere do registro de abertura do teste (modelo final ou "
+                         f"limiar fora da tolerância de {tol_limiar})")
     n["modeloFinal"] = final
     n["limiarC"] = fmt_dec(reg["decisoes"]["limiar"])
     n["recallCV"], n["precisaoCV"] = fmt_dec(dec["recall_cv"], 3), fmt_dec(dec["precisao_cv"], 3)
