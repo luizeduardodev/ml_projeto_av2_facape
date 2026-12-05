@@ -112,8 +112,8 @@ ao pré-natal, com dados do SINASC de Pernambuco. Ele se liga à meta 3.2 do ODS
 - **Uso:** apoio à avaliação clínica. Nunca para negar, adiar ou reduzir atendimento.
 
 **Slide 9 — Demonstração (0:45).** Primeiro mostre os comandos no slide, depois passe o vídeo de 30 s
-(seção 3) e feche com: "o vídeo tem cortes: a execução real levou o tempo indicado no canto. Numa reprodução
-independente, num clone limpo e no Docker, 29 de 29 resultados ficaram dentro da tolerância declarada antes."
+(seção 3) e feche com: "o vídeo está acelerado, sem cortes: o canto mostra o tempo real, cerca de 5 horas. Numa
+reprodução independente, num clone limpo e no Docker, 29 de 29 resultados ficaram dentro da tolerância declarada antes."
 
 **Slide 10 — O que eu faria diferente e conclusão (0:35).**
 - Vincular ao SIM, para usar o óbito neonatal como desfecho.
@@ -128,10 +128,10 @@ independente, num clone limpo e no Docker, 29 de 29 resultados ficaram dentro da
 - **O que ele mostra:** a execução real, num clone limpo da tag `v1.0-entrega`, de
   `make docker-build && make docker` no Docker (Colima, 6 CPUs).
   - O vídeo vai do `git clone` às tabelas e figuras gravadas em `reports/`.
-  - Os trechos longos foram cortados. Cada corte aparece na tela, e o canto mostra o tempo real decorrido
-    desde o início.
-- **Se o vídeo falhar:** mostre os comandos do slide 9 e diga que a reprodução completa leva de 2 h 35 min a
-  4 h 30 min, por isso não cabe ao vivo.
+  - A execução inteira passa acelerada, em velocidade variável e sem cortes. A velocidade de cada trecho e o
+    tempo real decorrido aparecem na tela.
+- **Se o vídeo falhar:** mostre os comandos do slide 9 e diga que a reprodução completa leva cerca de 5 h no
+  Docker, por isso não cabe ao vivo.
 - **Se pedirem algo ao vivo:** `make validar E=E8` roda em segundos e confere a estrutura da entrega.
 
 ## 4. Arguição: respostas preparadas
